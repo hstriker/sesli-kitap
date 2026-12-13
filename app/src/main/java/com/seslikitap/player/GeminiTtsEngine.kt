@@ -186,7 +186,7 @@ class GeminiTtsEngine(
         null
     }
 
-    private companion object {
+    companion object {
         /** Bundan kısa tek başına metinler telefon sesiyle okunur. */
         const val SHORT_ASIDE = 400
         /** Bu kadar karakterden kısa parçalar Gemini'ye gönderilmez. */
