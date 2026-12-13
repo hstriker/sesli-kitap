@@ -38,6 +38,9 @@ Veritabanı göçleri (1→2→3) gerçek veriyle denenmedi. İlk açılışta a
   part" — diyalog sesi açıkken gemini-3.8-flash-tts iki sesli isteğin eski biçimini reddediyor. Düzeltme: reddedilince
   aynı model tek sesle (etiketler silinerek) denenir (`synthesizeRetrying`, `noMultiSpeaker`); SocketException'da bir
   kez yeniden dener. 3.8'de diyalog sesi için yeni biçim (speech_metadata.speaker) henüz yazılmadı — belgesi doğrulanınca.
+- "Bir yere geçince 2 dk bekliyor": parçalar ~8000 karakter, Gemini ~45 karakter/sn üretiyor (dinleme ~15). Düzeltme:
+  hazır olmayan yerde başlarken parça 700 → 2000 → 6000 karakter (`GeminiAudio.warmupEnds`, Player.fillGroups);
+  her geçiş 2-3 istek fazla harcar (Emre'ye söylendi). Telefonda doğrulanmadı.
 
 ## Gemini sesi (16 Kasım 2026)
 

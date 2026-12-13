@@ -478,9 +478,24 @@ class Player(
             val gi = ends.indexOfFirst { it >= next }.takeIf { it >= 0 } ?: break
             val start = if (gi == 0) 0 else ends[gi - 1] + 1
             val end = ends[gi]
-            val items = (start..end).map { utteranceId(ch.index, it) to spokenText(ch, it) }
-            val text = GeminiAudio.groupText(ch, start, end, prefs.normalizeText, prefs.geminiDialogVoice != null)
-            e.speakGroup(items, next - start, first, text)
+            val dialog = prefs.geminiDialogVoice != null
+            val text = GeminiAudio.groupText(ch, start, end, prefs.normalizeText, dialog)
+            val ready = GeminiAudio.cached(context, text, prefs.geminiVoice, prefs.geminiNarrator, prefs.geminiDialogVoice) != null
+            if (first && !ready && end - next >= 3) {
+                // Hazır olmayan yere geçildi / dinleme başladı: büyük parçayı (2-3 dk) beklemek yerine
+                // küçük bir parçayla hemen başla, sonrakiler çalarken hazırlansın.
+                var a = next
+                for (b in GeminiAudio.warmupEnds(ch, next, end)) {
+                    val partItems = (a..b).map { utteranceId(ch.index, it) to spokenText(ch, it) }
+                    e.speakGroup(partItems, 0, first, GeminiAudio.groupText(ch, a, b, prefs.normalizeText, dialog))
+                    first = false
+                    a = b + 1
+                }
+                Kayit.log("Gemini hızlı başlangıç: cümle $next-$end küçük parçalara bölündü")
+            } else {
+                val items = (start..end).map { utteranceId(ch.index, it) to spokenText(ch, it) }
+                e.speakGroup(items, next - start, first, text)
+            }
             queuedUntil = end
             first = false
         }

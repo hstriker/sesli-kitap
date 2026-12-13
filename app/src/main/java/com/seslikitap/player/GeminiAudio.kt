@@ -177,6 +177,37 @@ object GeminiAudio {
     }
 
     /**
+     * Hazır olmayan bir yere geçilince [from]..[to] arası küçükten büyüğe parçalara bölünür: ilk parça çabuk
+     * hazırlanıp çalarken sonrakiler hazırlanır (Gemini dinleme hızının ~3 katı hızla üretiyor).
+     * Her parçanın son cümlesinin sırası döner; mümkünse paragraf sonunda kesilir.
+     */
+    fun warmupEnds(ch: Chapter, from: Int, to: Int): IntArray {
+        val budgets = intArrayOf(700, 2000)
+        val big = 6000
+        val ends = ArrayList<Int>()
+        var acc = 0
+        var k = 0
+        fun budget() = if (k < budgets.size) budgets[k] else big
+        for (i in from..to) {
+            acc += ch.sentences[i].let { it.end - it.start } + 1
+            val last = i == to
+            val paragraphEnd = last || ch.sentences[i + 1].blockIndex != ch.sentences[i].blockIndex
+            val b = budget()
+            // Bütçeye ulaşınca paragraf sonunda kes; paragraf çok uzunsa bütçenin 1,5 katında cümle sonunda kes
+            if (last || (acc >= b && paragraphEnd) || acc >= b * 3 / 2) {
+                ends.add(i); acc = 0; k++
+            }
+        }
+        // Son parça çok kısaysa (Gemini kısa metinde sessizlik üretiyor) bir öncekiyle birleştir
+        if (ends.size >= 2) {
+            val lastStart = ends[ends.size - 2] + 1
+            val lastLen = (lastStart..ends.last()).sumOf { ch.sentences[it].let { s -> s.end - s.start } + 1 }
+            if (lastLen < 500) ends.removeAt(ends.size - 2)
+        }
+        return ends.toIntArray()
+    }
+
+    /**
      * Parçanın seslendirilecek metni (oynatıcı ve biriktirme aynı metni üretmeli: önbellek anahtarı buna bağlı).
      * [dialog]: diyalog sesi açıksa ve parçada konuşma varsa, satırlar konuşmacı adlarıyla yazılır.
      */
