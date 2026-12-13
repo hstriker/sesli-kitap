@@ -34,6 +34,10 @@ Veritabanı göçleri (1→2→3) gerçek veriyle denenmedi. İlk açılışta a
 - Düzeltme: WaveNet anahtarları kaldırıldı (voiceMode "cloud" → açılışta "gemini"), 300 karakterden kısa parçalar
   telefon sesiyle (biriktirme de istemez), Gemini sesinde uzun sessizlikler kısaltılıyor (`compressSilence`),
   okuyucuda "Gemini sesi hazırlanıyor…" şeridi. Telefonda doğrulanmadı.
+- İkinci kayıt: asıl sorun 400 "Multi-speaker generation requests must specify speech_metadata.speaker for each text
+  part" — diyalog sesi açıkken gemini-3.8-flash-tts iki sesli isteğin eski biçimini reddediyor. Düzeltme: reddedilince
+  aynı model tek sesle (etiketler silinerek) denenir (`synthesizeRetrying`, `noMultiSpeaker`); SocketException'da bir
+  kez yeniden dener. 3.8'de diyalog sesi için yeni biçim (speech_metadata.speaker) henüz yazılmadı — belgesi doğrulanınca.
 
 ## Gemini sesi (16 Kasım 2026)
 

@@ -126,7 +126,7 @@ $text
             if (prefs.geminiModelBlockedUntil(model) > now || prefs.geminiModelLimit(model) <= 0) continue
             if (previous != null) onSwitch?.invoke(previous, model)
             try {
-                val r = synthesizeWith(model, apiKey, text, voice, narrator, out, dialogVoice)
+                val r = synthesizeRetrying(model, apiKey, text, voice, narrator, out, dialogVoice)
                 prefs.addGeminiUsage(text.length.toLong(), model)
                 return@withContext r
             } catch (e: QuotaException) {
@@ -144,6 +144,42 @@ $text
     }
 
     private class ModelGoneException : IOException("model yok")
+
+    /** Model iki konuşmacılı (anlatıcı + diyalog) isteği kabul etmedi. */
+    private class MultiSpeakerRejected : IOException("iki sesli istek reddedildi")
+
+    /** İki sesli isteği reddeden modeller (uygulama açık kaldıkça hatırlanır). */
+    private val noMultiSpeaker = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** "Anlatıcı: …" / "Konuşan: …" etiketlerini kaldırıp tek sesli düz metne çevirir. */
+    private fun stripSpeakers(text: String): String =
+        text.lines().joinToString(" ") { it.removePrefix("$SPEAKER_NARRATOR: ").removePrefix("$SPEAKER_DIALOG: ") }
+
+    /**
+     * Modeli dener: iki sesli istek reddedilirse aynı modelle tek sesli dener (Google 3.8 modellerinde iki sesli
+     * istek biçimini değiştirdi); bağlantı koparsa bir kez yeniden dener.
+     */
+    private suspend fun synthesizeRetrying(
+        model: String, apiKey: String, text: String, voice: String, narrator: Boolean, out: File, dialogVoice: String?,
+    ): Result {
+        val multi = dialogVoice != null && isDialogText(text) && model !in noMultiSpeaker
+        val single = if (dialogVoice != null && isDialogText(text)) stripSpeakers(text) else text
+        var attempt = 0
+        while (true) {
+            try {
+                return if (multi) synthesizeWith(model, apiKey, text, voice, narrator, out, dialogVoice)
+                else synthesizeWith(model, apiKey, single, voice, narrator, out, null)
+            } catch (e: MultiSpeakerRejected) {
+                Kayit.log("Gemini $model iki sesli isteği kabul etmedi; tek sesle okunuyor")
+                noMultiSpeaker.add(model)
+                return synthesizeWith(model, apiKey, single, voice, narrator, out, null)
+            } catch (e: java.net.SocketException) {
+                if (attempt++ >= 1) throw e
+                Kayit.log("Gemini $model bağlantı koptu; yeniden deneniyor")
+                kotlinx.coroutines.delay(2_000)
+            }
+        }
+    }
 
     private suspend fun synthesizeWith(
         model: String, apiKey: String, text: String, voice: String, narrator: Boolean, out: File, dialogVoice: String?,
@@ -181,6 +217,7 @@ $text
                     val err = conn.errorStream?.bufferedReader()?.readText().orEmpty()
                     Kayit.log("GeminiTts $model HTTP $code: ${err.take(400).replace('\n', ' ')}")
                     if (code == 404) throw ModelGoneException()
+                    if (code == 400 && multi && err.contains("speaker", ignoreCase = true)) throw MultiSpeakerRejected()
                     if (code == 429) {
                         val daily = err.contains("PerDay", true) || err.contains("per day", true) || err.contains("RPD", false)
                         val limit = Regex("\"quotaValue\"\\s*:\\s*\"?(\\d+)").find(err)?.groupValues?.get(1)?.toIntOrNull()
