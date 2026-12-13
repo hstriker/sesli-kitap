@@ -21,6 +21,10 @@ class SesliKitapApp : Application() {
         com.seslikitap.ui.theme.AppTheme.load(this)
         try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) } catch (_: Throwable) {}
         container = AppContainer(this)
+        // Ücretli WaveNet (kart gerektiriyor) kullanılmıyor: o ayar açık kaldıysa Gemini sesine dön
+        if (container.prefs.voiceMode == "cloud") {
+            container.prefs.voiceMode = if (!container.prefs.geminiKey.isNullOrBlank()) "gemini" else "phone"
+        }
         if (container.prefs.autoBackup) com.seslikitap.data.BackupWorker.schedule(this)
         // Uygulama dinlerken kapandıysa Rahatsız Etmeyin açık kalmasın
         com.seslikitap.player.FocusMode.exit(this, container.prefs)

@@ -93,7 +93,9 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     for (end in ends) {
                         if (end >= from) {
                             val text = GeminiAudio.groupText(ch, start, end, prefs.normalizeText, dialog != null)
-                            if (GeminiAudio.cached(applicationContext, text, voice, narrator, dialog) != null) {
+                            if (text.length < GeminiTtsEngine.SHORT_GROUP) {
+                                // telefon sesiyle okunacak; istek harcama
+                            } else if (GeminiAudio.cached(applicationContext, text, voice, narrator, dialog) != null) {
                                 ready++
                             } else {
                                 try {

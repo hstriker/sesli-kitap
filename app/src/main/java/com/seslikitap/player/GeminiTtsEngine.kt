@@ -50,6 +50,9 @@ class GeminiTtsEngine(
     /** Kullanıcıya bir kez gösterilecek bilgi. */
     val notice = MutableStateFlow<String?>(null)
 
+    /** Gemini parçası hazırlanırken true (ekranda "Gemini sesi hazırlanıyor…" gösterilir). */
+    val preparing = MutableStateFlow(false)
+
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val playScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -81,7 +84,10 @@ class GeminiTtsEngine(
         if (items.isEmpty()) return
         if (flush) stop()
         val full = text ?: items.joinToString(" ") { it.second }
-        groups.trySend(Group(items, startAt.coerceIn(0, items.size - 1), audioFor(full)))
+        // Çok kısa parçalar (bölüm başlığı gibi) telefon sesiyle: Gemini kısa metinde uzun sessizlik üretebiliyor,
+        // günlük hak da boşa gitmesin.
+        val audio = if (full.length < SHORT_GROUP) CompletableDeferred<File?>(null) else audioFor(full)
+        groups.trySend(Group(items, startAt.coerceIn(0, items.size - 1), audio))
         ensureLoop()
     }
 
@@ -97,6 +103,7 @@ class GeminiTtsEngine(
         fallbackWait?.cancel()
         fallbackWait = null
         local?.stop()
+        preparing.value = false
     }
 
     override fun setVolume(volume: Float) {
@@ -182,6 +189,8 @@ class GeminiTtsEngine(
     private companion object {
         /** Bundan kısa tek başına metinler telefon sesiyle okunur. */
         const val SHORT_ASIDE = 400
+        /** Bu kadar karakterden kısa parçalar Gemini'ye gönderilmez. */
+        const val SHORT_GROUP = 300
     }
 
     private fun onSwitch(from: String, to: String) {
@@ -195,7 +204,8 @@ class GeminiTtsEngine(
         val channel = groups
         loopJob = playScope.launch {
             for (g in channel) {
-                val file = try { g.audio.await() } catch (e: Exception) { null }
+                if (!g.audio.isCompleted) preparing.value = true
+                val file = try { g.audio.await() } catch (e: Exception) { null } finally { preparing.value = false }
                 if (file != null && playGroup(file, g)) continue
                 playLocal(g)
             }

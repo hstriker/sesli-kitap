@@ -275,7 +275,7 @@ private fun ExportButton(bookId: Long, title: String) {
             title = { Text("MP3 olarak kaydet") },
             text = {
                 Text(
-                    if (!cloud) "MP3 kaydı doğal sesle yapılır. Önce Ayarlar → Doğal ses'i açın."
+                    if (!cloud) "MP3 kaydı şu an kullanılamıyor: ücretli Google sesi (kart) gerektiriyor."
                     else buildString {
                         append("\"$title\" bölüm bölüm MP3 dosyalarına kaydedilecek. Seçeceğiniz klasörde kitap adıyla bir klasör açılır.\n\n")
                         if (chars != null) append("Kitap yaklaşık ${chars / 1000} bin karakter. ")

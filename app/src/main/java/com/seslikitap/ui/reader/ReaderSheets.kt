@@ -203,14 +203,6 @@ fun SettingsSheet(fontSize: Float, onFontSize: (Float) -> Unit, onDismiss: () ->
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            SwitchRow("Doğal ses (Google WaveNet)", cloud) {
-                cloud = it
-                if (it) gemini = false
-                player.setCloudVoice(it)
-                voices = player.voices()
-                engines = player.engines()
-                selectedVoice = if (it) prefs.cloudVoice else prefs.voiceName
-            }
             Text("Ses", style = MaterialTheme.typography.titleSmall)
             if (!player.usingCloudVoice && !player.usingGeminiVoice) {
                 RadioRow("Varsayılan Türkçe ses", selectedVoice == null) {

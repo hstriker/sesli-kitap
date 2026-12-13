@@ -313,6 +313,17 @@ fun ReaderScreen(
                 else -> {
                     Column(Modifier.fillMaxSize()) {
                         EngineWarning(st.engine)
+                        if (st.preparingVoice && st.playing) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Text(
+                                    "Gemini sesi hazırlanıyor… İlk parça yarım dakika kadar sürebilir.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
                         if (st.longAbsence) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),

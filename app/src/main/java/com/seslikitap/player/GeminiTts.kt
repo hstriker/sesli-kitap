@@ -206,7 +206,7 @@ $text
                 val data = inline ?: throw IOException("Gemini ses üretmedi.")
                 val pcm = Base64.decode(data.getString("data"), Base64.DEFAULT)
                 val rate = Regex("rate=(\\d+)").find(data.optString("mimeType"))?.groupValues?.get(1)?.toIntOrNull() ?: 24000
-                writeWav(out, pcm, rate)
+                writeWav(out, compressSilence(pcm, rate), rate)
                 val tokens = json.optJSONObject("usageMetadata")?.optInt("candidatesTokenCount", 0) ?: 0
                 val finish = json.optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason").orEmpty()
                 Result(out, model, System.currentTimeMillis() - t0, tokens, finish)
@@ -271,6 +271,50 @@ $text
             cachedModels = result
         }
         return result
+    }
+
+    /**
+     * Gemini bazen (özellikle kısa metinlerde) uzun sessizlik üretiyor. 16 bit mono PCM'de 1 sn'den uzun
+     * sessizlikleri 0,5 sn'ye, baştaki boşluğu 0,2 sn'ye, sondakini 0,3 sn'ye indirir.
+     */
+    internal fun compressSilence(pcm: ByteArray, rate: Int): ByteArray {
+        val win = (rate / 50).coerceAtLeast(1) * 2 // 20 ms, bayt
+        if (pcm.size < win * 10) return pcm
+        val windows = pcm.size / win
+        val silent = BooleanArray(windows) { w ->
+            var peak = 0
+            var i = w * win
+            val end = i + win
+            while (i + 1 < end) {
+                val v = (pcm[i].toInt() and 0xff) or (pcm[i + 1].toInt() shl 8)
+                val a = if (v < 0) -v else v
+                if (a > peak) peak = a
+                i += 2
+            }
+            peak < 600
+        }
+        val keepMid = 25   // 0,5 sn
+        val keepHead = 10  // 0,2 sn
+        val keepTail = 15  // 0,3 sn
+        val out = java.io.ByteArrayOutputStream(pcm.size)
+        var w = 0
+        while (w < windows) {
+            if (!silent[w]) { out.write(pcm, w * win, win); w++; continue }
+            var e = w
+            while (e < windows && silent[e]) e++
+            val run = e - w
+            val keep = when {
+                w == 0 -> minOf(run, keepHead)
+                e == windows -> minOf(run, keepTail)
+                run > 50 -> keepMid // 1 sn'den uzun
+                else -> run
+            }
+            out.write(pcm, w * win, keep * win)
+            w = e
+        }
+        val rest = pcm.size - windows * win
+        if (rest > 0 && !silent.last()) out.write(pcm, windows * win, rest)
+        return out.toByteArray()
     }
 
     private fun writeWav(out: File, pcm: ByteArray, rate: Int) {

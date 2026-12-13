@@ -26,6 +26,15 @@ Veritabanı göçleri (1→2→3) gerçek veriyle denenmedi. İlk açılışta a
 6. [x] **E) Web** (Firebase + Hosting açık, secret eklendi, Web istemcisi "Web client 1", Client ID `web/config.js`'te): Firebase'i projeye ekle, Hosting'i aç, hizmet hesabı JSON → GitHub secret `FIREBASE_SERVICE_ACCOUNT`, Web OAuth istemcisi (origin `https://sesli-kitap-514818.web.app`) → **Client ID'yi Claude'a ver** → Claude `web/config.js`'e yazar
 7. [ ] Toplu deneme; sorunlar için Ayarlar → Tanı kaydı → Kopyala
 
+## 13 Aralık 2026: "doğal ses gitti" şikâyeti
+
+- Tanı kaydı: Gemini sesi (gemini-3.8-flash-tts) ÇALIŞIYOR. Sorunlar: (1) ilk parça ~40 sn sürüyor ve 112 karakterlik
+  bölüm başlığı parçası 56 sn ses (çoğu sessizlik) üretti → "ses yok" hissi; (2) Emre "Doğal ses (Google WaveNet)"
+  anahtarını açmış → Cloud TTS kapalı (403) → robotik telefon sesi.
+- Düzeltme: WaveNet anahtarları kaldırıldı (voiceMode "cloud" → açılışta "gemini"), 300 karakterden kısa parçalar
+  telefon sesiyle (biriktirme de istemez), Gemini sesinde uzun sessizlikler kısaltılıyor (`compressSilence`),
+  okuyucuda "Gemini sesi hazırlanıyor…" şeridi. Telefonda doğrulanmadı.
+
 ## Gemini sesi (16 Kasım 2026)
 
 - Emre Gemini TTS sesini çok beğendi ("tam aradığım ses"); WaveNet yerine bu kullanılacak (ücretsiz AI Studio anahtarı).

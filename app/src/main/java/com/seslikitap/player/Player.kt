@@ -53,6 +53,8 @@ data class PlayerState(
     val sleepAt: Long? = null,
     val sleepAtChapterEnd: Boolean = false,
     val error: String? = null,
+    /** Gemini sesi parçası hazırlanıyor (ilk parça birkaç saniye ile bir dakika sürebilir). */
+    val preparingVoice: Boolean = false,
     val engine: EngineStatus = EngineStatus.Initializing,
     val finished: Boolean = false,
     /** Kitabın bölüm uzunlukları hesaplandı (kitabın kalan süresi gösterilebilir). */
@@ -121,6 +123,9 @@ class Player(
         e.listener = this
         engine = e
         engineWatch = scope.launch {
+            (e as? GeminiTtsEngine)?.let { g ->
+                launch { g.preparing.collect { p -> _state.update { it.copy(preparingVoice = p) } } }
+            }
             val notice = (e as? CloudTtsEngine)?.notice ?: (e as? GeminiTtsEngine)?.notice
             if (notice != null) {
                 // Doğal ses uyarılarını (kota doldu, bağlantı gerekli…) ekranda bir kez göster
