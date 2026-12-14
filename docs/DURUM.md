@@ -119,3 +119,11 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 
 - Gemini: tek kilit yerine aynı anda 2 istek (`GeminiAudio` `slots`), parça başına kilit; durdurunca/atlayınca bekleyen istekler iptal; hızlı başlangıç sınırları `Player.customEnds`'te hatırlanır (devam edince aynı parçalar önbellekten gelir).
 - Solitaire artık her hamlede kaydedilir (`oyunlar` prefs, `klondike`); yeni oyun: FreeCell (`FreeCellPage`, kayıt `freecell`).
+
+### DEVİR NOTU (14 Aralık 2026, yeni sohbete taşındı)
+
+- Son push `3bfd883` (Gemini paralel istek/iptal + Solitaire kaydı + FreeCell). Derleme sonucunu ilk iş `ci-durum`'dan kontrol et; hata varsa düzelt.
+- Emre'ye henüz Release bağlantısı verilmedi. Derleme başarılıysa ver ve şunu sor: Gemini sesi hâlâ yavaş başlıyor/duraklatınca bekliyorsa Tanı kaydını atsın ("Gemini istek süresi", "Gemini hızlı başlangıç" satırları).
+- Not: her atlamada hızlı başlangıç 2-3 ek istek harcar (günlük model hakkından).
+- **Emre oyun kısmını sevdi, yeni oyun istiyor.** Mevcut "Sakin oyunlar" (`ui/huzur/Extra.kt`): zen, kabarcık, mandala, yapboz, hafıza, kelime avı, eksik kelime, hangi kitap, sudoku, solitaire, freecell, bilmece. Kart oyunları `ui/huzur/BoardGames.kt` (PCard, Slot, CardView, kayıt `oyunlar` prefs). Öneriler: Örümcek (Spider, 1-2 renk), Piramit, Golf/TriPeaks kart oyunları; 2048, Mayın tarlası (sakin, süresiz), kelime bulmaca (Wordle tarzı Türkçe, 5 harf), Tangram/kaydırmalı yapboz. Oyunlar özgün olmalı, her biri durumunu kaydetmeli (çıkıp girince kalsın — Emre bunu özellikle istedi).
+- Bekleyen isteğe bağlı iş: Gemini 3.8 çok konuşmacılı biçim (`speech_metadata.speaker`), belgeler doğrulanınca.
