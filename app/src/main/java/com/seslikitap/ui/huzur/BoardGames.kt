@@ -376,8 +376,9 @@ fun FreeCellPage() {
     val sp = gamePrefs()
     var game by remember { mutableStateOf(decodeFreeCell(sp.getString("freecell", null)) ?: newFreeCell()) }
     var pick by remember { mutableStateOf<FcPick?>(null) }
+    var hint by remember { mutableStateOf<String?>(null) }
     val won = game.found.all { it.size == 13 }
-    LaunchedEffect(game) { sp.edit().putString("freecell", encodeFreeCell(game)).apply() }
+    LaunchedEffect(game) { sp.edit().putString("freecell", encodeFreeCell(game)).apply(); hint = null }
 
     /** Seçimden kartları alır: (kartlar, kaynaktan çıkarılmış oyun). */
     fun take(p: FcPick): Pair<List<PCard>, FreeCell>? = when (p) {
@@ -404,10 +405,24 @@ fun FreeCellPage() {
     }
     fun toTab(p: FcPick, col: Int): Boolean {
         if (p is FcPick.Tab && p.col == col) return false
-        val (cards, g2) = take(p) ?: return false
         val target = game.tab[col]
+        val max = fcMaxMove(game, target.isEmpty())
+        // Seçilen dizinin hedefe uyan kısmı taşınır: ör. 9-8-7-6 seçilip boştaki 8'e dokunulunca 7-6 gider.
+        val p2 = if (p !is FcPick.Tab) p else {
+            val src = game.tab[p.col]
+            val start = if (target.isEmpty()) maxOf(p.index, src.size - max)
+            else (p.index until src.size).firstOrNull { i ->
+                target.last().red != src[i].red && target.last().rank == src[i].rank + 1
+            } ?: return false
+            FcPick.Tab(p.col, start)
+        }
+        val (cards, g2) = take(p2) ?: return false
         val ok = if (target.isEmpty()) true else target.last().red != cards[0].red && target.last().rank == cards[0].rank + 1
-        if (!ok || cards.size > fcMaxMove(game, target.isEmpty())) return false
+        if (!ok) return false
+        if (cards.size > max) {
+            hint = "Şu an en çok $max kart birlikte taşınabilir. Boş hücre ya da boş sütun açınca daha fazlası taşınır."
+            return false
+        }
         game = g2.copy(tab = g2.tab.mapIndexed { k, t -> if (k == col) t + cards else t }); pick = null
         return true
     }
@@ -466,6 +481,7 @@ fun FreeCellPage() {
         }
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             if (won) Text("Bitti! 🎉", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            hint?.let { Text(it, color = Color(0xFFFFE082), style = MaterialTheme.typography.bodyMedium) }
             Text(
                 "Bütün kartlar açık. Bir karta (ya da sıralı kartlara) dokun, sonra gideceği yere dokun. " +
                     "Üstteki 4 boş hücreye geçici kart koyabilirsin. Aynı karta iki kez dokunursan temele ya da boş hücreye gider.",

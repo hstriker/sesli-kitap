@@ -121,6 +121,7 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - "Daha kısa sürüyor ama sık kesiliyor" (14 Aralık): hızlı başlangıç parçalarının hepsi aynı anda isteniyordu →
   Gemini hepsini yavaş üretiyor/dakikalık sınıra takılıyordu. Düzeltme: `GeminiTtsEngine.chainedAudio` — her parça,
   öncekinin sesi hazır olunca istenir; hızlı başlangıç 700 → 1500 → 3500 → 6000. Telefonda doğrulanmadı.
+- FreeCell toplu taşıma: seçilen dizinin hedefe uyan kısmı taşınır (boş sütuna sığdığı kadar); sınır aşılınca açıklama gösterilir.
 - Solitaire artık her hamlede kaydedilir (`oyunlar` prefs, `klondike`); yeni oyun: FreeCell (`FreeCellPage`, kayıt `freecell`).
 
 ### DEVİR NOTU (14 Aralık 2026, yeni sohbete taşındı)
