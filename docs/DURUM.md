@@ -114,3 +114,8 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - PDF: pdfbox-android büyük PDF'lerde yavaş olabilir; taranmış PDF için OCR yok (istenirse ML Kit).
 - Drive toplu sorgusu (`name contains 'epub'`) bazı dosyaları kaçırabilir; belirli klasör eklemek tercih edilir.
 - Diyalog sesi telefon TTS'inde yalnızca birden fazla Türkçe ses varsa çalışır.
+
+## 14 Aralık 2026: yavaş başlama, oyunlar
+
+- Gemini: tek kilit yerine aynı anda 2 istek (`GeminiAudio` `slots`), parça başına kilit; durdurunca/atlayınca bekleyen istekler iptal; hızlı başlangıç sınırları `Player.customEnds`'te hatırlanır (devam edince aynı parçalar önbellekten gelir).
+- Solitaire artık her hamlede kaydedilir (`oyunlar` prefs, `klondike`); yeni oyun: FreeCell (`FreeCellPage`, kayıt `freecell`).

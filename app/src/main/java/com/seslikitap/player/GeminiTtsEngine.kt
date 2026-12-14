@@ -97,7 +97,9 @@ class GeminiTtsEngine(
         val old = groups
         groups = Channel(Channel.UNLIMITED)
         old.close()
-        // Süren Gemini istekleri iptal edilmez: sonuç önbelleğe yazılır, kota boşa gitmez.
+        // Sırada bekleyen eski istekler iptal edilir (yeni yerin parçası öne geçsin). Göndermiş olanlar iptal
+        // edilse de engellenen ağ işlemi biter ve sonuç önbelleğe yazılır: kota boşa gitmez.
+        inflight.values.forEach { it.cancel() }
         player?.let { mp -> runCatching { mp.stop() }; mp.release() }
         player = null
         fallbackWait?.cancel()
@@ -147,12 +149,15 @@ class GeminiTtsEngine(
         val dialog = prefs.geminiDialogVoice
         GeminiAudio.cached(context, text, v, narrator, dialog)?.let { return CompletableDeferred(it) }
         val key = GeminiAudio.key(text, v, narrator, dialog)
-        inflight[key]?.let { return it }
+        // İptal edilmiş (eski) istek yerine yenisi: aynı parçanın süren isteği bitince önbellekten alınır, çift istek olmaz
+        inflight[key]?.takeIf { !it.isCancelled }?.let { return it }
         val d = ioScope.async {
             try {
                 request(text, v, narrator, dialog)
             } finally {
-                inflight.remove(key)
+                // Yalnızca kendi kaydını sil (aynı parça için sonradan açılmış yeni istek kalsın)
+                val self = coroutineContext[kotlinx.coroutines.Job]
+                inflight.entries.removeIf { it.key == key && it.value === self }
             }
         }
         inflight[key] = d

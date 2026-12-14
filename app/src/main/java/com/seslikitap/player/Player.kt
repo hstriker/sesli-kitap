@@ -225,6 +225,7 @@ class Player(
         openJob = scope.launch {
             pause()
             engine()
+            customEnds.clear()
             _state.update {
                 it.copy(loading = true, error = null, bookId = bookId, lengthsReady = false, nextBookId = null, nextBookTitle = null)
             }
@@ -459,7 +460,11 @@ class Player(
      * Bölümü eşit boylu parçalara böler (en fazla [Prefs.geminiGroupMax] karakter, mümkünse paragraf sonunda):
      * bölüm sonunda kısa bir artık parça kalıp günlük istek hakkı boşa gitmesin.
      */
+    /** Hızlı başlangıçla küçük parçalara bölünen bölümlerin parça sınırları (devam edince hazır ses kullanılsın). */
+    private val customEnds = HashMap<Int, IntArray>()
+
     private fun groupEnds(ch: Chapter): IntArray {
+        customEnds[ch.index]?.let { return it }
         val max = prefs.geminiGroupMax
         groupEndsFor?.let { (c, m, ends) -> if (c === ch && m == max) return ends }
         return GeminiAudio.groupEnds(ch, max).also { groupEndsFor = Triple(ch, max, it) }
@@ -484,8 +489,11 @@ class Player(
             if (first && !ready && end - next >= 3) {
                 // Hazır olmayan yere geçildi / dinleme başladı: büyük parçayı (2-3 dk) beklemek yerine
                 // küçük bir parçayla hemen başla, sonrakiler çalarken hazırlansın.
+                val warm = GeminiAudio.warmupEnds(ch, next, end)
+                customEnds[ch.index] = (ends.filter { it < start } + (if (next > start) listOf(next - 1) else emptyList()) +
+                    warm.toList() + ends.filter { it > end }).toIntArray()
                 var a = next
-                for (b in GeminiAudio.warmupEnds(ch, next, end)) {
+                for (b in warm) {
                     val partItems = (a..b).map { utteranceId(ch.index, it) to spokenText(ch, it) }
                     e.speakGroup(partItems, 0, first, GeminiAudio.groupText(ch, a, b, prefs.normalizeText, dialog))
                     first = false

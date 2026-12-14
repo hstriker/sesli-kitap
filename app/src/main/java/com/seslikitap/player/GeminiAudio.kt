@@ -10,6 +10,7 @@ import com.seslikitap.Prefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -31,7 +32,12 @@ object GeminiAudio {
     private const val MAX_CACHE_BYTES = 1_500L * 1024 * 1024
 
     /** Dakikalık sınırlar (3 istek, 10 bin jeton) için istekler sırayla gider. */
-    private val lock = Mutex()
+    /**
+     * Aynı anda en çok 2 Gemini isteği: kitapta başka yere geçince yeni yerin küçük parçası, eski yerin
+     * süren büyük parçasını beklemesin. Aynı parça için istekler ayrıca tek sıraya girer (çift istek olmasın).
+     */
+    private val slots = kotlinx.coroutines.sync.Semaphore(2)
+    private val keyLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
 
     class NoKeyException : IOException("Gemini anahtarı yok")
     /** Kota dolu olduğu bilindiği için istek gönderilmedi. */
@@ -74,20 +80,24 @@ object GeminiAudio {
     ): File {
         val apiKey = prefs.geminiKey
         if (apiKey.isNullOrBlank()) throw NoKeyException()
-        return lock.withLock {
+        val k = key(text, voice, narrator, dialogVoice)
+        return keyLocks.getOrPut(k) { Mutex() }.withLock {
             cached(context, text, voice, narrator, dialogVoice)?.let { return@withLock it }
             if (System.currentTimeMillis() < prefs.geminiBlockedUntil) throw BlockedException()
-            val k = key(text, voice, narrator, dialogVoice)
             val d = dir(context)
             val wav = File(d, "$k.wav.tmp")
-            val r = try {
-                GeminiTts.synthesize(apiKey, text, voice, narrator, wav, prefs, onSwitch, dialogVoice = dialogVoice)
-            } catch (e: GeminiTts.QuotaException) {
-                if (e.daily || e.retrySeconds > 90) throw e
-                Kayit.log("Gemini dakikalık sınır; ${e.retrySeconds} sn bekleniyor")
-                delay((e.retrySeconds + 2) * 1000L)
-                GeminiTts.synthesize(apiKey, text, voice, narrator, wav, prefs, onSwitch, dialogVoice = dialogVoice)
+            val t0 = System.currentTimeMillis()
+            val r = slots.withPermit {
+                try {
+                    GeminiTts.synthesize(apiKey, text, voice, narrator, wav, prefs, onSwitch, dialogVoice = dialogVoice)
+                } catch (e: GeminiTts.QuotaException) {
+                    if (e.daily || e.retrySeconds > 90) throw e
+                    Kayit.log("Gemini dakikalık sınır; ${e.retrySeconds} sn bekleniyor")
+                    delay((e.retrySeconds + 2) * 1000L)
+                    GeminiTts.synthesize(apiKey, text, voice, narrator, wav, prefs, onSwitch, dialogVoice = dialogVoice)
+                }
             }
+            Kayit.log("Gemini istek süresi: ${(System.currentTimeMillis() - t0) / 1000} sn (${text.length} karakter)")
             val rate = wavRate(wav)
             val secs = (wav.length() - 44) / (rate * 2.0)
             val cps = text.length / secs.coerceAtLeast(1.0)

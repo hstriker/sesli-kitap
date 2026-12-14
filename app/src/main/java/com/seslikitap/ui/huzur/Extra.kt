@@ -15,6 +15,7 @@ val EXTRA_SECTIONS: List<Pair<String, List<HuzurTile>>> = listOf(
         HuzurTile("hangikitap", "📚", "Hangi kitaptan?", "Alıntının kitabını bul"),
         HuzurTile("sudoku", "🔢", "Sudoku", "Süre yok, puan yok"),
         HuzurTile("solitaire", "♠️", "Solitaire", "Sakin bir kart falı"),
+        HuzurTile("freecell", "🂡", "FreeCell", "Bütün kartlar açık, düşünerek çöz"),
         HuzurTile("bilmece", "❓", "Günün bilmecesi", "Cevabı yarın"),
     ),
     "Günün köşesi" to listOf(
@@ -50,6 +51,7 @@ fun ExtraPage(kind: String, onOpenBook: (Long) -> Unit, onOpenReader: (Long) -> 
         "eksik", "hangikitap" -> QuoteQuizPage(kind)
         "sudoku" -> SudokuPage()
         "solitaire" -> SolitairePage()
+        "freecell" -> FreeCellPage()
         "bilmece" -> RiddlePage()
         "gunun" -> DailyCornerPage(onOpenReader)
         "masal" -> TalesPage()
