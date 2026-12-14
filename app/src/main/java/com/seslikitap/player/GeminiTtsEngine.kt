@@ -70,6 +70,14 @@ class GeminiTtsEngine(
     /** Aynı parça için süren istek: duraklat/devam et aynı isteği bekler, yeni istek açmaz. */
     private val inflight = ConcurrentHashMap<String, Deferred<File?>>()
 
+    /**
+     * Sıradaki parçalar zincirlenir: bir parçanın isteği, ondan önceki parçanın sesi hazır olunca gider.
+     * Hepsi aynı anda istenince Gemini her birini yavaş üretiyor (ve dakikalık sınıra takılıyor); çalan parça
+     * bitince sıradaki hazır olmuyor, ses kesiliyordu.
+     */
+    private var chainJob = SupervisorJob(ioScope.coroutineContext[Job])
+    private var lastAudio: Deferred<File?>? = null
+
     // ------------------------------------------------------------------ SpeechEngine
 
     /** Tek başına söylenenler (çeviri, kısa yanıt): kısaysa telefon sesiyle — Gemini hakkı yenmesin. */
@@ -86,7 +94,7 @@ class GeminiTtsEngine(
         val full = text ?: items.joinToString(" ") { it.second }
         // Çok kısa parçalar (bölüm başlığı gibi) telefon sesiyle: Gemini kısa metinde uzun sessizlik üretebiliyor,
         // günlük hak da boşa gitmesin.
-        val audio = if (full.length < SHORT_GROUP) CompletableDeferred<File?>(null) else audioFor(full)
+        val audio = if (full.length < SHORT_GROUP) CompletableDeferred<File?>(null) else chainedAudio(full)
         groups.trySend(Group(items, startAt.coerceIn(0, items.size - 1), audio))
         ensureLoop()
     }
@@ -100,6 +108,9 @@ class GeminiTtsEngine(
         // Sırada bekleyen eski istekler iptal edilir (yeni yerin parçası öne geçsin). Göndermiş olanlar iptal
         // edilse de engellenen ağ işlemi biter ve sonuç önbelleğe yazılır: kota boşa gitmez.
         inflight.values.forEach { it.cancel() }
+        chainJob.cancel()
+        chainJob = SupervisorJob(ioScope.coroutineContext[Job])
+        lastAudio = null
         player?.let { mp -> runCatching { mp.stop() }; mp.release() }
         player = null
         fallbackWait?.cancel()
@@ -141,6 +152,20 @@ class GeminiTtsEngine(
     }
 
     // ------------------------------------------------------------------ Seslendirme
+
+    /** Önceki parçanın sesi hazır olunca istenen ses (önbellekte varsa hemen). */
+    private fun chainedAudio(text: String): Deferred<File?> {
+        GeminiAudio.cached(context, text, voice, prefs.geminiNarrator, prefs.geminiDialogVoice)?.let {
+            return CompletableDeferred<File?>(it).also { d -> lastAudio = d }
+        }
+        val prev = lastAudio
+        val d = if (prev == null || prev.isCompleted) audioFor(text) else ioScope.async(chainJob) {
+            prev.join()
+            audioFor(text).await()
+        }
+        lastAudio = d
+        return d
+    }
 
     /** Parçanın sesi: önbellekte varsa o, yoksa Gemini'den; olmazsa null (telefon sesiyle okunur). */
     private fun audioFor(text: String): Deferred<File?> {

@@ -192,7 +192,9 @@ object GeminiAudio {
      * Her parçanın son cümlesinin sırası döner; mümkünse paragraf sonunda kesilir.
      */
     fun warmupEnds(ch: Chapter, from: Int, to: Int): IntArray {
-        val budgets = intArrayOf(700, 2000)
+        // Her parça bir öncekinin çalma süresi içinde hazır olmalı (istekler sırayla gider; Gemini dinleme
+        // hızının ~3 katı hızla üretiyor, istek başına ~10 sn de gecikme var): her adım ~2 katı.
+        val budgets = intArrayOf(700, 1500, 3500)
         val big = 6000
         val ends = ArrayList<Int>()
         var acc = 0
