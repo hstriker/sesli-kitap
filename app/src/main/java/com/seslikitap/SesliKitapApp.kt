@@ -258,6 +258,28 @@ class Prefs(context: Context) {
         get() = sp.getInt("gemini_group_max", 6500)
         set(v) = sp.edit().putInt("gemini_group_max", v).apply()
 
+    /**
+     * Kitabın Gemini parça boyu: ilk kullanımda o anki boy kitaba sabitlenir. Genel boy sonradan değişse de
+     * önceden hazırlanmış sesin parça sınırları aynı kalır (yoksa hazırlanan ses kullanılamazdı).
+     */
+    fun geminiGroupMaxFor(bookId: Long?): Int {
+        if (bookId == null) return geminiGroupMax
+        val k = "gemini_group_max_$bookId"
+        if (!sp.contains(k)) sp.edit().putInt(k, geminiGroupMax).apply()
+        // Ses kesildiyse (model bu boyu kaldıramadı) kitabın boyu da o tavanın altına iner
+        return minOf(sp.getInt(k, geminiGroupMax), geminiCutCeiling)
+    }
+
+    /** Gemini sesi kesildiğinde inen parça boyu tavanı (kitaplara sabitlenen boy da bunu aşamaz). */
+    var geminiCutCeiling: Int
+        get() = sp.getInt("gemini_cut_ceiling", Int.MAX_VALUE)
+        set(v) = sp.edit().putInt("gemini_cut_ceiling", v).apply()
+
+    /** Biriktirmenin kitap kitap ilerlemesi (Ayarlar'da gösterilir). */
+    var geminiBankProgress: String?
+        get() = sp.getString("gemini_bank_progress", null)
+        set(v) = sp.edit().putString("gemini_bank_progress", v).apply()
+
     /** Bu zamana kadar (epoch ms) Gemini'ye istek gönderilmez; kota dolunca ayarlanır. */
     var geminiBlockedUntil: Long
         get() = sp.getLong("gemini_blocked_until", 0L)

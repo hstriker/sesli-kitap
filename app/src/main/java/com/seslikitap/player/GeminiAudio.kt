@@ -31,7 +31,7 @@ object GeminiAudio {
     /** Ses jetonu tavanı 16.384; %88'i hedeflenir (okuma hızı parçadan parçaya değişir). */
     private const val TOKEN_BUDGET = 14_400.0
     /** Sıkıştırılmış (AAC) sesle ~70 saat. */
-    private const val MAX_CACHE_BYTES = 1_500L * 1024 * 1024
+    private const val MAX_CACHE_BYTES = 2_500L * 1024 * 1024
 
     /** Dakikalık sınırlar (3 istek, 10 bin jeton) için istekler sırayla gider. */
     /**
@@ -63,12 +63,13 @@ object GeminiAudio {
     }
 
     /** Önbellekteki ses (AAC ya da eski WAV), yoksa null. */
-    fun cached(context: Context, text: String, voice: String, narrator: Boolean, dialogVoice: String? = null): File? {
+    fun cached(context: Context, text: String, voice: String, narrator: Boolean, dialogVoice: String? = null, touch: Boolean = false): File? {
         val k = key(text, voice, narrator, dialogVoice)
         val d = dir(context)
         for (f in listOf(File(d, "$k.m4a"), File(d, "$k.wav"))) {
             if (f.exists() && f.length() > 44) {
-                f.setLastModified(System.currentTimeMillis())
+                // Dinlenmiş (tarihi geriye alınmış) ses yeniden yalnızca bakıldığı için "yeni" sayılmasın
+                if (touch) f.setLastModified(System.currentTimeMillis())
                 return f
             }
         }
@@ -149,6 +150,7 @@ object GeminiAudio {
         val cur = prefs.geminiGroupMax
         if (r.finish == "MAX_TOKENS" || cps > 25.0) {
             prefs.geminiGroupMax = (chars * 0.75).toInt().coerceIn(MIN_GROUP, MAX_GROUP)
+            prefs.geminiCutCeiling = prefs.geminiGroupMax
             Kayit.log("Gemini sesi kesik; parça boyu ${prefs.geminiGroupMax}")
             return false
         }

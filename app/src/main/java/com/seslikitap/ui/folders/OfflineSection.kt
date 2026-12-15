@@ -88,16 +88,21 @@ fun OfflineSection() {
         prefs.geminiBankLast?.let {
             Text("Son: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
+        prefs.geminiBankProgress?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
         Text(
             "Telefonda hazır Gemini sesi: $cacheMb MB",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Text("Tatil listesi", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+        Text("Otomatik hazırlanacak kitaplar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
         Text(
-            "Bu kitapların dosyası telefonda tutulur ve Gemini sesi her gün biriken haklarla önceden hazırlanır; " +
-                "internetsiz yerde de dinlersin.",
+            "Bu kitaplar baştan sona (kaldığın yerden) Gemini sesiyle hazırlanıp telefona kaydedilir: her gün o gün " +
+                "kullanılmayan haklar kendiliğinden bunlara harcanır, sen bir şey yapmazsın. Hazır kısımlar beklemeden " +
+                "çalar, hak harcamaz, internetsiz de dinlenir. Kitap dosyası da telefonda tutulur. " +
+                "Not: ses ayarlarını (Gemini sesi, anlatıcı, diyalog sesi) değiştirirsen hazırlanan ses kullanılamaz.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

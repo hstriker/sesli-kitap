@@ -465,7 +465,7 @@ class Player(
 
     private fun groupEnds(ch: Chapter): IntArray {
         customEnds[ch.index]?.let { return it }
-        val max = prefs.geminiGroupMax
+        val max = prefs.geminiGroupMaxFor(_state.value.bookId)
         groupEndsFor?.let { (c, m, ends) -> if (c === ch && m == max) return ends }
         return GeminiAudio.groupEnds(ch, max).also { groupEndsFor = Triple(ch, max, it) }
     }

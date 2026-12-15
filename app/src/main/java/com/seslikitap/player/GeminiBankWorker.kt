@@ -43,7 +43,6 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // 3 saatten az kalmış olmalı; elle başlatıldıysa hemen.
             val untilReset = GeminiTts.nextReset().toInstant().toEpochMilli() - System.currentTimeMillis()
             if (!manual && untilReset > 3 * 3_600_000L) {
-                Kayit.log("Biriktirme: zamanı değil (${untilReset / 60_000} dk var)")
                 return Result.success()
             }
             run(manual)
@@ -62,6 +61,9 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
         var made = 0
         var ready = 0
+        // Hak bitince istek atılmaz ama kitapların ne kadarının hazır olduğu sayılmaya devam edilir
+        var noQuota = false
+        val progress = ArrayList<String>()
         val voice = prefs.geminiVoice
         val narrator = prefs.geminiNarrator
         val dialog = prefs.geminiDialogVoice
@@ -79,6 +81,8 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 continue
             }
             val content = BookContent(bookId, opened.book, opened.source, opts)
+            var bookTotal = 0
+            var bookReady = 0
             try {
                 if (content.chapterCount == 0) continue@outer
                 var ci = (pos?.chapterIndex ?: 0).coerceIn(0, content.chapterCount - 1)
@@ -86,7 +90,7 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 while (ci < content.chapterCount) {
                     if (isStopped) return
                     val ch = content.chapter(ci)
-                    val ends = GeminiAudio.groupEnds(ch, prefs.geminiGroupMax)
+                    val ends = GeminiAudio.groupEnds(ch, prefs.geminiGroupMaxFor(bookId))
                     val from = if (first && pos != null) ch.sentenceIndexOf(pos.blockIndex, pos.sentenceIndex) else 0
                     first = false
                     var start = 0
@@ -96,16 +100,19 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                             if (text.length < GeminiTtsEngine.SHORT_GROUP) {
                                 // telefon sesiyle okunacak; istek harcama
                             } else if (GeminiAudio.cached(applicationContext, text, voice, narrator, dialog) != null) {
-                                ready++
+                                ready++; bookTotal++; bookReady++
+                            } else if (noQuota) {
+                                bookTotal++
                             } else {
+                                bookTotal++
                                 try {
                                     GeminiAudio.synthesize(applicationContext, prefs, text, voice, narrator, null, dialog)
-                                    made++
+                                    made++; bookReady++
                                 } catch (e: GeminiTts.QuotaException) {
                                     GeminiTts.recordQuota(prefs, e)
-                                    break@outer
+                                    noQuota = true
                                 } catch (e: GeminiAudio.BlockedException) {
-                                    break@outer
+                                    noQuota = true
                                 } catch (e: GeminiAudio.TruncatedException) {
                                     // parça boyu küçüldü; bu parçayı geç, sonrakiler yeni boyla
                                 }
@@ -118,7 +125,12 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
             } finally {
                 content.close()
             }
+            if (bookTotal > 0) {
+                val pct = bookReady * 100 / bookTotal
+                progress.add("${entity.title}: %$pct hazır" + if (pct >= 100) " ✓" else "")
+            }
         }
+        prefs.geminiBankProgress = progress.joinToString("\n").ifEmpty { null }
         val mb = GeminiAudio.cacheBytes(applicationContext) / (1024 * 1024)
         val time = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("tr")).format(java.util.Date())
         prefs.geminiBankLast = "$time: $made yeni parça hazırlandı (telefonda toplam $mb MB Gemini sesi)"
@@ -126,17 +138,18 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 
     companion object {
-        private const val WORK = "gemini-biriktir"
+        private const val WORK_OLD = "gemini-biriktir"
+        private const val WORK = "gemini-biriktir-saatlik"
         private const val WORK_NOW = "gemini-biriktir-simdi"
         private const val KEY_MANUAL = "elle"
 
-        /** Her gün, hak sıfırlanmadan ~75 dk önce çalışır (kurulu değilse kurar). */
+        /**
+         * Saatte bir uyanır; yalnızca hak sıfırlanmadan önceki 3 saatte iş yapar. Böylece o sırada Wi-Fi bir
+         * süre yoksa ya da telefon kapalıysa da pencere içinde bir fırsat daha olur (unutulan gün boşa gitmez).
+         */
         fun schedule(context: Context) {
-            val target = GeminiTts.nextReset().toInstant().toEpochMilli() - 75 * 60_000L
-            var delay = target - System.currentTimeMillis()
-            if (delay < 0) delay += 24 * 3_600_000L
-            val req = PeriodicWorkRequestBuilder<GeminiBankWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_OLD)
+            val req = PeriodicWorkRequestBuilder<GeminiBankWorker>(1, TimeUnit.HOURS)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.UNMETERED)

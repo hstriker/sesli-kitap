@@ -143,3 +143,9 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
   (400 temperature/seed) o model için ayarsız istenir (`noToneConfig`).
 - "Şimdi hazırla" (Ayarlar → Biriktirme) tatil listesi boşken de görünür: son dinlenen kitabı hazırlar.
 - Emre "önceden indirip kaydetsek" diye sordu → bu zaten Biriktirme; ChatGPT üyeliği API vermez (OpenAI API ayrı ve ücretli → önerme).
+- Otomatik hazırlama (Emre: "seçtiğim kitapları komple indirsin, unutuyorum"): "Tatil listesi" → "Otomatik hazırlanacak
+  kitaplar". `GeminiBankWorker` artık saatlik (`gemini-biriktir-saatlik`, eski günlük iş iptal), sıfırlanmadan önceki 3 sa
+  içinde çalışır (Wi-Fi + pil). Kitap başına parça boyu sabitlenir (`Prefs.geminiGroupMaxFor`, `gemini_group_max_<id>`;
+  yalnızca ses kesilince `geminiCutCeiling` ile iner) → hazırlanan sesin sınırları kaymaz. İlerleme `geminiBankProgress`
+  ("Kitap: %N hazır"). Önbellek 2,5 GB; dinlenen parçanın tarihi 60 gün geriye alınır → yer dolunca önce dinlenenler silinir
+  (`cached()` artık tarih güncellemez).

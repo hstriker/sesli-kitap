@@ -298,6 +298,9 @@ class GeminiTtsEngine(
                 }
             }
             val ok = done.await()
+            // Dinlenen parça, yer dolunca ilk silinecekler arasına girsin (önceden hazırlanmış, henüz
+            // dinlenmemiş sesler korunur)
+            if (ok) runCatching { file.setLastModified(System.currentTimeMillis() - 60L * 24 * 3_600_000) }
             if (!ok) return if (k > g.startAt) finishRest(g, k) else false
             // Kalan cümleleri (süre tahmini kaydıysa) sırayla bitir
             listener?.onDone(g.items[k].first)
