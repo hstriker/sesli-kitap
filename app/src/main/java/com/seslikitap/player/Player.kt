@@ -485,7 +485,10 @@ class Player(
             val end = ends[gi]
             val dialog = prefs.geminiDialogVoice != null
             val text = GeminiAudio.groupText(ch, start, end, prefs.normalizeText, dialog)
-            val ready = GeminiAudio.cached(context, text, prefs.geminiVoice, prefs.geminiNarrator, prefs.geminiDialogVoice) != null
+            // Hazırlanmakta olan parça da "hazır" sayılır (duraklat/devam et): yeniden küçük parçalara bölüp
+            // fazladan istek harcamak yerine süren isteğin bitmesi beklenir.
+            val ready = GeminiAudio.cached(context, text, prefs.geminiVoice, prefs.geminiNarrator, prefs.geminiDialogVoice) != null ||
+                GeminiAudio.pending(text, prefs.geminiVoice, prefs.geminiNarrator, prefs.geminiDialogVoice)
             if (first && !ready && end - next >= 3) {
                 // Hazır olmayan yere geçildi / dinleme başladı: büyük parçayı (2-3 dk) beklemek yerine
                 // küçük bir parçayla hemen başla, sonrakiler çalarken hazırlansın.

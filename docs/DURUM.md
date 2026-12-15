@@ -131,3 +131,15 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - Not: her atlamada hızlı başlangıç 2-3 ek istek harcar (günlük model hakkından).
 - **Emre oyun kısmını sevdi, yeni oyun istiyor.** Mevcut "Sakin oyunlar" (`ui/huzur/Extra.kt`): zen, kabarcık, mandala, yapboz, hafıza, kelime avı, eksik kelime, hangi kitap, sudoku, solitaire, freecell, bilmece. Kart oyunları `ui/huzur/BoardGames.kt` (PCard, Slot, CardView, kayıt `oyunlar` prefs). Öneriler: Örümcek (Spider, 1-2 renk), Piramit, Golf/TriPeaks kart oyunları; 2048, Mayın tarlası (sakin, süresiz), kelime bulmaca (Wordle tarzı Türkçe, 5 harf), Tangram/kaydırmalı yapboz. Oyunlar özgün olmalı, her biri durumunu kaydetmeli (çıkıp girince kalsın — Emre bunu özellikle istedi).
 - Bekleyen isteğe bağlı iş: Gemini 3.8 çok konuşmacılı biçim (`speech_metadata.speaker`), belgeler doğrulanınca.
+
+## 15 Aralık 2026: "ses tonu sık değişiyor, kota çok hızlı doluyor"
+
+- Kota sızıntısı: duraklat/atla `inflight` istekleri iptal ediyordu → Google sesi üretiyor (hak gidiyor) ama sonuç
+  önbelleğe yazılmıyordu. Artık gönderilen istek `NonCancellable` biter ve kaydedilir (`GeminiAudio.synthesize`);
+  hazırlanmakta olan parça `GeminiAudio.pending()` ile "hazır" sayılır → devam edince yeniden hızlı başlangıç yok.
+- Hızlı başlangıç 700→1500→3500→6000 (4 istek) yerine 1000→3000→kalan (en çok 2 ek istek).
+- Ses değişmesi: geçici hatalarda (bağlantı, zaman aşımı, 5xx) o parça telefon sesine düşüyordu; artık aynı modelle
+  2 kez daha denenir (3 sn, 10 sn). İsteklere `temperature 0.6` + sabit `seed` (ton tutarlılığı); model reddederse
+  (400 temperature/seed) o model için ayarsız istenir (`noToneConfig`).
+- "Şimdi hazırla" (Ayarlar → Biriktirme) tatil listesi boşken de görünür: son dinlenen kitabı hazırlar.
+- Emre "önceden indirip kaydetsek" diye sordu → bu zaten Biriktirme; ChatGPT üyeliği API vermez (OpenAI API ayrı ve ücretli → önerme).

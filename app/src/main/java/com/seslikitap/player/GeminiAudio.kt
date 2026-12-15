@@ -7,7 +7,9 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.seslikitap.Kayit
 import com.seslikitap.Prefs
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -38,6 +40,12 @@ object GeminiAudio {
      */
     private val slots = kotlinx.coroutines.sync.Semaphore(2)
     private val keyLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    /** Şu an hazırlanan parçalar (duraklat/devam et: aynı parça için hızlı başlangıç yapılmasın, istek tekrarlanmasın). */
+    private val pendingKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun pending(text: String, voice: String, narrator: Boolean, dialogVoice: String? = null): Boolean =
+        key(text, voice, narrator, dialogVoice) in pendingKeys
 
     class NoKeyException : IOException("Gemini anahtarı yok")
     /** Kota dolu olduğu bilindiği için istek gönderilmedi. */
@@ -81,13 +89,24 @@ object GeminiAudio {
         val apiKey = prefs.geminiKey
         if (apiKey.isNullOrBlank()) throw NoKeyException()
         val k = key(text, voice, narrator, dialogVoice)
+        pendingKeys.add(k)
+        try { return synthesizeLocked(context, prefs, text, voice, narrator, onSwitch, dialogVoice, apiKey, k) }
+        finally { pendingKeys.remove(k) }
+    }
+
+    private suspend fun synthesizeLocked(
+        context: Context, prefs: Prefs, text: String, voice: String, narrator: Boolean,
+        onSwitch: ((String, String) -> Unit)?, dialogVoice: String?, apiKey: String, k: String,
+    ): File {
         return keyLocks.getOrPut(k) { Mutex() }.withLock {
             cached(context, text, voice, narrator, dialogVoice)?.let { return@withLock it }
             if (System.currentTimeMillis() < prefs.geminiBlockedUntil) throw BlockedException()
             val d = dir(context)
             val wav = File(d, "$k.wav.tmp")
             val t0 = System.currentTimeMillis()
-            val r = slots.withPermit {
+            // Gönderilen istek, duraklatılsa/atlansa da sonuna kadar beklenip önbelleğe yazılır: kota boşa gitmesin
+            slots.withPermit { withContext(NonCancellable) {
+            val r = run {
                 try {
                     GeminiTts.synthesize(apiKey, text, voice, narrator, wav, prefs, onSwitch, dialogVoice = dialogVoice)
                 } catch (e: GeminiTts.QuotaException) {
@@ -118,6 +137,7 @@ object GeminiAudio {
             }
             trim(context)
             result
+            } }
         }
     }
 
@@ -194,7 +214,7 @@ object GeminiAudio {
     fun warmupEnds(ch: Chapter, from: Int, to: Int): IntArray {
         // Her parça bir öncekinin çalma süresi içinde hazır olmalı (istekler sırayla gider; Gemini dinleme
         // hızının ~3 katı hızla üretiyor, istek başına ~10 sn de gecikme var): her adım ~2 katı.
-        val budgets = intArrayOf(700, 1500, 3500)
+        val budgets = intArrayOf(1000, 3000)
         val big = 6000
         val ends = ArrayList<Int>()
         var acc = 0

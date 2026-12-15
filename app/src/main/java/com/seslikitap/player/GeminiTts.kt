@@ -32,6 +32,8 @@ object GeminiTts {
     )
 
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta"
+    private const val TONE_TEMPERATURE = 0.6
+    private const val TONE_SEED = 1234
     private const val FALLBACK_MODEL = "gemini-2.5-flash-preview-tts"
 
 
@@ -148,6 +150,13 @@ $text
     /** Model iki konuşmacılı (anlatıcı + diyalog) isteği kabul etmedi. */
     private class MultiSpeakerRejected : IOException("iki sesli istek reddedildi")
 
+    /** Google tarafında geçici hata (5xx): aynı modelle biraz sonra yeniden denenir. */
+    private class TransientException(code: Int) : IOException("Gemini geçici hata ($code)")
+
+    /** Sabit ton ayarlarını (sıcaklık/tohum) kabul etmeyen modeller. */
+    private class ToneRejected : IOException("ton ayarı reddedildi")
+    private val noToneConfig = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** İki sesli isteği reddeden modeller (uygulama açık kaldıkça hatırlanır). */
     private val noMultiSpeaker = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -157,26 +166,33 @@ $text
 
     /**
      * Modeli dener: iki sesli istek reddedilirse aynı modelle tek sesli dener (Google 3.8 modellerinde iki sesli
-     * istek biçimini değiştirdi); bağlantı koparsa bir kez yeniden dener.
+     * istek biçimini değiştirdi); bağlantı kopması ya da geçici hatada iki kez daha dener.
      */
     private suspend fun synthesizeRetrying(
         model: String, apiKey: String, text: String, voice: String, narrator: Boolean, out: File, dialogVoice: String?,
     ): Result {
-        val multi = dialogVoice != null && isDialogText(text) && model !in noMultiSpeaker
         val single = if (dialogVoice != null && isDialogText(text)) stripSpeakers(text) else text
         var attempt = 0
         while (true) {
+            val multi = dialogVoice != null && isDialogText(text) && model !in noMultiSpeaker
             try {
                 return if (multi) synthesizeWith(model, apiKey, text, voice, narrator, out, dialogVoice)
                 else synthesizeWith(model, apiKey, single, voice, narrator, out, null)
             } catch (e: MultiSpeakerRejected) {
                 Kayit.log("Gemini $model iki sesli isteği kabul etmedi; tek sesle okunuyor")
                 noMultiSpeaker.add(model)
-                return synthesizeWith(model, apiKey, single, voice, narrator, out, null)
-            } catch (e: java.net.SocketException) {
-                if (attempt++ >= 1) throw e
-                Kayit.log("Gemini $model bağlantı koptu; yeniden deneniyor")
-                kotlinx.coroutines.delay(2_000)
+            } catch (e: ToneRejected) {
+                Kayit.log("Gemini $model ton ayarını kabul etmedi; ayarsız deneniyor")
+                noToneConfig.add(model)
+            } catch (e: IOException) {
+                // Bağlantı kopması / zaman aşımı / Google'ın geçici hatası: başka modele ya da telefon sesine
+                // geçmek yerine (ses tonu değişir) aynı modelle birkaç kez daha dene.
+                val transient = e is java.net.SocketException || e is java.net.SocketTimeoutException ||
+                    e is TransientException || e is java.net.UnknownHostException || e is javax.net.ssl.SSLException
+                if (!transient || attempt >= 2) throw e
+                attempt++
+                Kayit.log("Gemini $model geçici hata (${e.javaClass.simpleName}); $attempt. yeniden deneme")
+                kotlinx.coroutines.delay(longArrayOf(3_000, 10_000)[attempt - 1])
             }
         }
     }
@@ -195,13 +211,15 @@ $text
                         .put(JSONObject().put("speaker", SPEAKER_DIALOG).put("voiceConfig", voiceCfg(dialogVoice!!)))
                 )
             ) else JSONObject().put("voiceConfig", voiceCfg(voice))
+            val tone = model !in noToneConfig
+            val gen = JSONObject()
+                .put("responseModalities", JSONArray().put("AUDIO"))
+                .put("speechConfig", speech)
+            // Parçadan parçaya ses tonu değişmesin: daha düşük sıcaklık + her istekte aynı tohum
+            if (tone) gen.put("temperature", TONE_TEMPERATURE).put("seed", TONE_SEED)
             val body = JSONObject()
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                .put(
-                    "generationConfig", JSONObject()
-                        .put("responseModalities", JSONArray().put("AUDIO"))
-                        .put("speechConfig", speech)
-                )
+                .put("generationConfig", gen)
             val t0 = System.currentTimeMillis()
             val conn = URL("$BASE/models/$model:generateContent").openConnection() as HttpURLConnection
             try {
@@ -218,6 +236,8 @@ $text
                     Kayit.log("GeminiTts $model HTTP $code: ${err.take(400).replace('\n', ' ')}")
                     if (code == 404) throw ModelGoneException()
                     if (code == 400 && multi && err.contains("speaker", ignoreCase = true)) throw MultiSpeakerRejected()
+                    if (code == 400 && tone && (err.contains("temperature", true) || err.contains("seed", true))) throw ToneRejected()
+                    if (code >= 500) throw TransientException(code)
                     if (code == 429) {
                         val daily = err.contains("PerDay", true) || err.contains("per day", true) || err.contains("RPD", false)
                         val limit = Regex("\"quotaValue\"\\s*:\\s*\"?(\\d+)").find(err)?.groupValues?.get(1)?.toIntOrNull()

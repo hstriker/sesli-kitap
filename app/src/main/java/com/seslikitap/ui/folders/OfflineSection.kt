@@ -110,12 +110,11 @@ fun OfflineSection() {
         }
         Row {
             TextButton(onClick = { picking = true }) { Text("Kitap ekle") }
-            if (offline.isNotEmpty()) {
-                OutlinedButton(onClick = {
-                    GeminiBankWorker.runNow(context)
-                    status = "Hazırlanıyor… (bugünün kalan hakkıyla; birkaç dakika sürebilir)"
-                }) { Text("Şimdi hazırla") }
-            }
+            // Tatil listesi boşsa en son dinlenen kitabın sıradaki bölümleri hazırlanır
+            OutlinedButton(onClick = {
+                GeminiBankWorker.runNow(context)
+                status = "Hazırlanıyor… (bugünün kalan hakkıyla; birkaç dakika sürebilir)"
+            }) { Text("Şimdi hazırla") }
         }
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
     }

@@ -105,9 +105,8 @@ class GeminiTtsEngine(
         val old = groups
         groups = Channel(Channel.UNLIMITED)
         old.close()
-        // Sırada bekleyen eski istekler iptal edilir (yeni yerin parçası öne geçsin). Göndermiş olanlar iptal
-        // edilse de engellenen ağ işlemi biter ve sonuç önbelleğe yazılır: kota boşa gitmez.
-        inflight.values.forEach { it.cancel() }
+        // Gönderilmiş istekler iptal edilmez: bitince önbelleğe yazılır, devam edince oradan çalınır (kota boşa
+        // gitmez). Henüz gönderilmemiş (zincirde bekleyen) parçalar aşağıda chainJob ile iptal edilir.
         chainJob.cancel()
         chainJob = SupervisorJob(ioScope.coroutineContext[Job])
         lastAudio = null
