@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.seslikitap.Kayit
 import com.seslikitap.Prefs
+import com.seslikitap.container
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -31,7 +32,8 @@ object GeminiAudio {
     /** Ses jetonu tavanı 16.384; %88'i hedeflenir (okuma hızı parçadan parçaya değişir). */
     private const val TOKEN_BUDGET = 14_400.0
     /** Sıkıştırılmış (AAC) sesle ~70 saat. */
-    private const val MAX_CACHE_BYTES = 2_500L * 1024 * 1024
+    /** Sınır ne olursa olsun telefonda bu kadar boş yer kalsın. */
+    private const val MIN_FREE_BYTES = 1_024L * 1024 * 1024
 
     /** Dakikalık sınırlar (3 istek, 10 bin jeton) için istekler sırayla gider. */
     /**
@@ -167,11 +169,16 @@ object GeminiAudio {
     private fun trim(context: Context) {
         val files = dir(context).listFiles { f -> f.name.endsWith(".m4a") || f.name.endsWith(".wav") } ?: return
         var total = files.sumOf { it.length() }
-        if (total <= MAX_CACHE_BYTES) return
+        val mb = runCatching { context.applicationContext.container.prefs.geminiCacheMb }.getOrDefault(2500)
+        val limit = if (mb <= 0) Long.MAX_VALUE else mb * 1024L * 1024
+        val d = dir(context)
+        fun lowSpace() = d.usableSpace < MIN_FREE_BYTES
+        if (total <= limit && !lowSpace()) return
+        // En eski önce: dinlenmiş parçaların tarihi geriye alındığı için önce onlar silinir
         for (f in files.sortedBy { it.lastModified() }) {
             total -= f.length()
             f.delete()
-            if (total <= MAX_CACHE_BYTES * 0.8) break
+            if (total <= limit * 0.9 && !lowSpace()) break
         }
     }
 

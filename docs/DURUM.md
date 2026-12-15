@@ -149,3 +149,5 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
   yalnızca ses kesilince `geminiCutCeiling` ile iner) → hazırlanan sesin sınırları kaymaz. İlerleme `geminiBankProgress`
   ("Kitap: %N hazır"). Önbellek 2,5 GB; dinlenen parçanın tarihi 60 gün geriye alınır → yer dolunca önce dinlenenler silinir
   (`cached()` artık tarih güncellemez).
+- Ses deposu sınırı artık ayarlanabilir (`Prefs.geminiCacheMb`: 2,5 / 5 / 10 GB / sınırsız=0); her durumda telefonda
+  1 GB boş yer bırakılır (`GeminiAudio.trim`, `MIN_FREE_BYTES`). Emre telefon sesi için: Google internetli sesler / SherpaTTS önerildi.

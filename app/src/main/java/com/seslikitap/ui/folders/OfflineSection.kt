@@ -92,10 +92,27 @@ fun OfflineSection() {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         Text(
-            "Telefonda hazır Gemini sesi: $cacheMb MB",
+            "Telefonda hazır Gemini sesi: $cacheMb MB (1 saatlik ses ≈ 22 MB)",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        var cacheLimit by remember { mutableStateOf(prefs.geminiCacheMb) }
+        Text(
+            "En çok ne kadar ses tutulsun? Dolunca önce dinlediğin kısımlar silinir. Telefonda her durumda 1 GB boş yer bırakılır.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row {
+            listOf(2500 to "2,5 GB\n~115 sa", 5000 to "5 GB\n~230 sa", 10000 to "10 GB\n~460 sa", 0 to "Sınırsız").forEach { (mb, label) ->
+                TextButton(onClick = { cacheLimit = mb; prefs.geminiCacheMb = mb }) {
+                    Text(
+                        (if (cacheLimit == mb) "✓ " else "") + label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (cacheLimit == mb) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
 
         Text("Otomatik hazırlanacak kitaplar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
         Text(

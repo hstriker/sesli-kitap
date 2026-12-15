@@ -275,6 +275,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("gemini_cut_ceiling", Int.MAX_VALUE)
         set(v) = sp.edit().putInt("gemini_cut_ceiling", v).apply()
 
+    /** Telefonda tutulacak en çok Gemini sesi (MB); 0 = sınırsız (yalnızca telefonda 1 GB boş yer bırakılır). */
+    var geminiCacheMb: Int
+        get() = sp.getInt("gemini_cache_mb", 2500)
+        set(v) = sp.edit().putInt("gemini_cache_mb", v).apply()
+
     /** Biriktirmenin kitap kitap ilerlemesi (Ayarlar'da gösterilir). */
     var geminiBankProgress: String?
         get() = sp.getString("gemini_bank_progress", null)
