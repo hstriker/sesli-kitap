@@ -280,6 +280,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("gemini_cache_mb", 2500)
         set(v) = sp.edit().putInt("gemini_cache_mb", v).apply()
 
+    /** Otomatik hazırlanacak kitabın hangi bölümden itibaren hazırlanacağı; -1 = kaldığı yerden. */
+    fun offlineStartChapter(bookId: Long): Int = sp.getInt("offline_start_$bookId", -1)
+    fun setOfflineStartChapter(bookId: Long, chapter: Int) = sp.edit().putInt("offline_start_$bookId", chapter).apply()
+
     /** Biriktirmenin kitap kitap ilerlemesi (Ayarlar'da gösterilir). */
     var geminiBankProgress: String?
         get() = sp.getString("gemini_bank_progress", null)

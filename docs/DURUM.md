@@ -151,3 +151,6 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
   (`cached()` artık tarih güncellemez).
 - Ses deposu sınırı artık ayarlanabilir (`Prefs.geminiCacheMb`: 2,5 / 5 / 10 GB / sınırsız=0); her durumda telefonda
   1 GB boş yer bırakılır (`GeminiAudio.trim`, `MIN_FREE_BYTES`). Emre telefon sesi için: Google internetli sesler / SherpaTTS önerildi.
+- Otomatik hazırlanacak kitap eklenince "Hangi bölümden itibaren hazırlansın?" sorulur (`StartChapterDialog`,
+  `Prefs.offlineStartChapter`, -1 = kaldığı yerden); satıra dokununca değiştirilir. `GeminiBankWorker`: seçilen bölüm
+  kaldığı yerden ilerideyse oradan başlar.

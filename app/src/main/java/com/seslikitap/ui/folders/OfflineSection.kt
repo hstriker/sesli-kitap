@@ -50,6 +50,9 @@ fun OfflineSection() {
     var books by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
     var picking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    // Bölüm sorulacak kitaplar (yeni eklenenler ya da satırına dokunulan)
+    var askStart by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var startVersion by remember { mutableStateOf(0) }
     val cacheMb = remember(status) { GeminiAudio.cacheBytes(context) / (1024 * 1024) }
 
     LaunchedEffect(Unit) {
@@ -125,8 +128,19 @@ fun OfflineSection() {
         )
         offline.forEach { id ->
             val b = books.firstOrNull { it.id == id }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b?.title ?: "…", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier.fillMaxWidth().clickable { askStart = listOf(id) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(b?.title ?: "…", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val start = remember(startVersion, id) { prefs.offlineStartChapter(id) }
+                    Text(
+                        (if (start < 0) "Kaldığın yerden" else "${start + 1}. bölümden itibaren") + " · değiştirmek için dokun",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(onClick = { save(offline - id) }) { Icon(Icons.Default.Close, "Listeden çıkar") }
             }
         }
@@ -163,11 +177,86 @@ fun OfflineSection() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    save(offline.filter { it in selected } + selected.filter { it !in offline })
+                    val added = selected.filter { it !in offline }
+                    save(offline.filter { it in selected } + added)
                     picking = false
+                    askStart = added
                 }) { Text("Tamam") }
             },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Vazgeç") } },
         )
     }
+
+    askStart.firstOrNull()?.let { id ->
+        val book = books.firstOrNull { it.id == id }
+        StartChapterDialog(
+            title = book?.title ?: "Kitap",
+            loadChapters = {
+                withContext(Dispatchers.IO) {
+                    val b = book ?: return@withContext emptyList<String>()
+                    val opened = com.seslikitap.data.BookOpener.open(context, b.uri, b.fileName)
+                    try {
+                        val epub = opened.book
+                        epub.spine.indices.map { i ->
+                            epub.toc.firstOrNull { it.spineIndex == i }?.title?.takeIf { it.isNotBlank() } ?: "Bölüm ${i + 1}"
+                        }
+                    } finally {
+                        runCatching { opened.source.close() }
+                    }
+                }
+            },
+            current = prefs.offlineStartChapter(id),
+            onChoose = { chapter ->
+                prefs.setOfflineStartChapter(id, chapter)
+                startVersion++
+                askStart = askStart.drop(1)
+            },
+            onDismiss = { askStart = askStart.drop(1) },
+        )
+    }
+}
+
+/** "Hangi bölümden itibaren hazırlansın?" — dinlenmiş bölümlere Gemini hakkı harcanmasın. */
+@Composable
+private fun StartChapterDialog(
+    title: String,
+    loadChapters: suspend () -> List<String>,
+    current: Int,
+    onChoose: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var chapters by remember(title) { mutableStateOf<List<String>?>(null) }
+    var error by remember(title) { mutableStateOf<String?>(null) }
+    LaunchedEffect(title) {
+        try { chapters = loadChapters() } catch (e: Exception) { error = "Bölümler okunamadı (${e.message})" }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hangi bölümden itibaren hazırlansın?") },
+        text = {
+            Column {
+                Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    item {
+                        Text(
+                            (if (current < 0) "✓ " else "") + "Kaldığım yerden (önerilen)",
+                            Modifier.fillMaxWidth().clickable { onChoose(-1) }.padding(vertical = 10.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    val list = chapters
+                    if (list == null) item {
+                        Text(error ?: "Bölümler yükleniyor…", Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall)
+                    } else items(list.size) { i ->
+                        Text(
+                            (if (current == i) "✓ " else "") + "${i + 1}. ${list[i]}",
+                            Modifier.fillMaxWidth().clickable { onChoose(i) }.padding(vertical = 8.dp),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
+    )
 }

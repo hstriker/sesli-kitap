@@ -87,6 +87,12 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 if (content.chapterCount == 0) continue@outer
                 var ci = (pos?.chapterIndex ?: 0).coerceIn(0, content.chapterCount - 1)
                 var first = true
+                // Seçilen bölüm kaldığı yerden ilerideyse oradan başla (dinlenmiş yerlere hak harcanmasın)
+                val chosen = prefs.offlineStartChapter(bookId)
+                if (bookId in prefs.offlineBooks && chosen > ci && chosen < content.chapterCount) {
+                    ci = chosen
+                    first = false
+                }
                 while (ci < content.chapterCount) {
                     if (isStopped) return
                     val ch = content.chapter(ci)
