@@ -284,6 +284,10 @@ class Prefs(context: Context) {
     fun offlineStartChapter(bookId: Long): Int = sp.getInt("offline_start_$bookId", -1)
     fun setOfflineStartChapter(bookId: Long, chapter: Int) = sp.edit().putInt("offline_start_$bookId", chapter).apply()
 
+    /** Otomatik hazırlanan kitabın sesinin yüzde kaçı hazır (kaldığı/seçilen yerden sonuna kadar); -1 = henüz bilinmiyor. */
+    fun bankPercent(bookId: Long): Int = sp.getInt("bank_pct_$bookId", -1)
+    fun setBankPercent(bookId: Long, pct: Int) = sp.edit().putInt("bank_pct_$bookId", pct).apply()
+
     /** Biriktirmenin kitap kitap ilerlemesi (Ayarlar'da gösterilir). */
     var geminiBankProgress: String?
         get() = sp.getString("gemini_bank_progress", null)

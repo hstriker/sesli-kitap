@@ -115,6 +115,7 @@ fun HomeScreen(
                     )
                 }
             }
+            item(key = "hazir-sesler") { PreparedBooksRow(onOpenBook, onOpenSettings) }
             if (ui.readingList.isNotEmpty()) {
                 item { BookRow("Okuma listem 📋", ui.readingList, onOpenBook) }
             }

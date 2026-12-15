@@ -133,6 +133,7 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
             }
             if (bookTotal > 0) {
                 val pct = bookReady * 100 / bookTotal
+                prefs.setBankPercent(bookId, pct)
                 progress.add("${entity.title}: %$pct hazır" + if (pct >= 100) " ✓" else "")
             }
         }

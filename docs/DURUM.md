@@ -154,3 +154,5 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - Otomatik hazırlanacak kitap eklenince "Hangi bölümden itibaren hazırlansın?" sorulur (`StartChapterDialog`,
   `Prefs.offlineStartChapter`, -1 = kaldığı yerden); satıra dokununca değiştirilir. `GeminiBankWorker`: seçilen bölüm
   kaldığı yerden ilerideyse oradan başlar.
+- Ana sayfada "Sesi hazırlanan kitaplar 🎧" satırı (`HomeExtras.kt` `PreparedBooksRow`): otomatik hazırlama listesindeki
+  kitaplar, kapak + "%N hazır" (`Prefs.bankPercent`, `GeminiBankWorker` yazar), "Ayarla" → Ayarlar.

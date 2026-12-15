@@ -24,7 +24,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import com.seslikitap.container
 import com.seslikitap.data.BookEntity
+import com.seslikitap.ui.BookCover
 
 /** "Bugün nasılsın?": ruh hâline göre öneriler. */
 @Composable
@@ -123,6 +137,56 @@ fun WeatherCard(onTool: (String, String?) -> Unit) {
             Text("${city.name}: $desc, ${n.temp.toInt()}°", style = MaterialTheme.typography.titleSmall)
             Text("Bugünün havasına yakışan bir kitap ister misin?", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { onTool("recommend", mood) }) { Text("Havaya göre öner") }
+        }
+    }
+}
+
+
+/**
+ * Ana sayfada "Sesi hazırlanan kitaplar": otomatik hazırlama listesindeki kitaplar ve seslerinin yüzde kaçının
+ * telefonda hazır olduğu. Kitaba dokununca kitap sayfası, "Ayarla" ile Ayarlar açılır.
+ */
+@Composable
+fun PreparedBooksRow(onOpenBook: (Long) -> Unit, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.container.prefs }
+    var books by androidx.compose.runtime.remember { mutableStateOf<List<BookEntity>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val db = context.container.db
+        books = prefs.offlineBooks.mapNotNull { db.books().get(it) }
+    }
+    if (books.isEmpty()) return
+    Column {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text("Sesi hazırlanan kitaplar 🎧", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text("Ayarla") }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(books, key = { it.id }) { b ->
+                val pct = prefs.bankPercent(b.id)
+                Column(Modifier.width(104.dp).clickable { onOpenBook(b.id) }) {
+                    BookCover(
+                        b.coverPath, b.title, b.author,
+                        Modifier.width(104.dp).height(152.dp).clip(RoundedCornerShape(6.dp)),
+                    )
+                    Text(b.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when {
+                            pct < 0 -> "Sırada"
+                            pct >= 100 -> "✓ Tamamı hazır"
+                            else -> "%$pct hazır"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }
