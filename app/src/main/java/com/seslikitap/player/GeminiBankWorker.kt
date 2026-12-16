@@ -63,6 +63,10 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
         var ready = 0
         // Hak bitince istek atılmaz ama kitapların ne kadarının hazır olduğu sayılmaya devam edilir
         var noQuota = false
+        // Android bir arka plan işini ~10 dakikada durduruyor: 6 dakikadan sonra yeni istek açılmaz, iş kendini
+        // hemen yeniden başlatır (kaldığı parçadan devam eder). Eskiden durdurulunca hazırlık yarım kalıyordu.
+        val deadline = System.currentTimeMillis() + 6 * 60_000L
+        var timeUp = false
         val progress = ArrayList<String>()
         val voice = prefs.geminiVoice
         val narrator = prefs.geminiNarrator
@@ -94,7 +98,7 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     first = false
                 }
                 while (ci < content.chapterCount) {
-                    if (isStopped) return
+                    if (isStopped) break@outer
                     val ch = content.chapter(ci)
                     val ends = GeminiAudio.groupEnds(ch, prefs.geminiGroupMaxFor(bookId))
                     val from = if (first && pos != null) ch.sentenceIndexOf(pos.blockIndex, pos.sentenceIndex) else 0
@@ -107,7 +111,8 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                                 // telefon sesiyle okunacak; istek harcama
                             } else if (GeminiAudio.cached(applicationContext, text, voice, narrator, dialog) != null) {
                                 ready++; bookTotal++; bookReady++
-                            } else if (noQuota) {
+                            } else if (noQuota || timeUp || System.currentTimeMillis() > deadline) {
+                                if (!noQuota) timeUp = true
                                 bookTotal++
                             } else {
                                 bookTotal++
@@ -141,13 +146,15 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val mb = GeminiAudio.cacheBytes(applicationContext) / (1024 * 1024)
         val time = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("tr")).format(java.util.Date())
         prefs.geminiBankLast = "$time: $made yeni parça hazırlandı (telefonda toplam $mb MB Gemini sesi)"
-        Kayit.log("Biriktirme bitti: $made yeni, $ready zaten hazır")
+        Kayit.log("Biriktirme: $made yeni, $ready zaten hazır" + if (timeUp && !noQuota) " (süre doldu, devam ediyor)" else "")
+        if (timeUp && !noQuota && !isStopped) continueNow(applicationContext, manual)
     }
 
     companion object {
         private const val WORK_OLD = "gemini-biriktir"
         private const val WORK = "gemini-biriktir-saatlik"
         private const val WORK_NOW = "gemini-biriktir-simdi"
+        private const val WORK_CONTINUE = "gemini-biriktir-devam"
         private const val KEY_MANUAL = "elle"
 
         /**
@@ -167,6 +174,19 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
         }
 
+        /** Süre dolan hazırlığın devamı (aynı koşullarla, hemen). */
+        private fun continueNow(context: Context, manual: Boolean) {
+            val req = OneTimeWorkRequestBuilder<GeminiBankWorker>()
+                .setInputData(workDataOf(KEY_MANUAL to manual))
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(if (manual) NetworkType.CONNECTED else NetworkType.UNMETERED)
+                        .build()
+                )
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_CONTINUE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+        }
+
         /** Tatil modu: "Şimdi hazırla" (bugünün kalan hakkıyla, Wi-Fi beklenmez). */
         fun runNow(context: Context) {
             val req = OneTimeWorkRequestBuilder<GeminiBankWorker>()
@@ -174,6 +194,7 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.KEEP, req)
+            Kayit.log("Biriktirme: elle başlatıldı")
         }
     }
 }

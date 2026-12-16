@@ -156,3 +156,6 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
   kaldığı yerden ilerideyse oradan başlar.
 - Ana sayfada "Sesi hazırlanan kitaplar 🎧" satırı (`HomeExtras.kt` `PreparedBooksRow`): otomatik hazırlama listesindeki
   kitaplar, kapak + "%N hazır" (`Prefs.bankPercent`, `GeminiBankWorker` yazar), "Ayarla" → Ayarlar.
+- 16 Aralık: "hepsini indirmedi" — Android arka plan işini ~10 dk'da durduruyordu (her çalışmada birkaç parça, "Son:"
+  satırı hiç yazılmıyordu). `GeminiBankWorker`: 6 dk'dan sonra yeni istek açmaz, sayımı bitirir, ilerlemeyi yazar ve
+  kendini `gemini-biriktir-devam` (APPEND_OR_REPLACE) ile hemen yeniden başlatır; otomatikte sıfırlanma penceresi yine geçerli.
