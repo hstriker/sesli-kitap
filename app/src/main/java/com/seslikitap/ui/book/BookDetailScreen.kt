@@ -138,6 +138,7 @@ fun BookDetailScreen(bookId: Long, onBack: () -> Unit, onListen: () -> Unit) {
                     Text(if (e.progress > 0f) "Kaldığın yerden dinle (%${(e.progress * 100).toInt()})" else "Dinle")
                 }
             }
+            if (e.status != BookStatus.DRM) item { PrepareButton(e) }
             item { ShelfSection(e.id) }
             item { ExportButton(e.id, e.title) }
             item { AiIntroSection(e) }
@@ -289,6 +290,54 @@ private fun ExportButton(bookId: Long, title: String) {
                 androidx.compose.material3.TextButton(enabled = cloud, onClick = { ask = false; pick.launch(null) }) { Text("Klasör seç ve başla") }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { ask = false }) { Text("Vazgeç") } },
+        )
+    }
+}
+
+
+/** "Sesini önceden hazırla": kitabı otomatik hazırlama listesine ekler (her gün kullanılmayan Gemini hakkıyla). */
+@Composable
+private fun PrepareButton(book: com.seslikitap.data.BookEntity) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = context.container.prefs
+    var on by androidx.compose.runtime.remember(book.id) { androidx.compose.runtime.mutableStateOf(book.id in prefs.offlineBooks) }
+    var ask by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var version by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+    androidx.compose.material3.OutlinedButton(
+        onClick = {
+            if (on) {
+                com.seslikitap.ui.folders.setPrepared(prefs, book, false)
+                on = false
+            } else {
+                com.seslikitap.ui.folders.setPrepared(prefs, book, true)
+                on = true
+                ask = true
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(
+            if (!on) "🎧 Sesini önceden hazırla (Gemini)"
+            else {
+                val pct = androidx.compose.runtime.remember(version) { prefs.bankPercent(book.id) }
+                "✓ Sesi hazırlanıyor" + (if (pct >= 0) " (%$pct)" else "") + " · çıkarmak için dokun"
+            }
+        )
+    }
+    if (on) {
+        val start = androidx.compose.runtime.remember(version) { prefs.offlineStartChapter(book.id) }
+        androidx.compose.material3.TextButton(
+            onClick = { ask = true },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) { Text(if (start < 0) "Kaldığın yerden başlanacak · değiştir" else "${start + 1}. bölümden başlanacak · değiştir") }
+    }
+    if (ask) {
+        com.seslikitap.ui.folders.StartChapterDialog(
+            title = book.title,
+            loadChapters = { com.seslikitap.ui.folders.chapterTitles(context, book) },
+            current = prefs.offlineStartChapter(book.id),
+            onChoose = { prefs.setOfflineStartChapter(book.id, it); version++; ask = false },
+            onDismiss = { ask = false },
         )
     }
 }

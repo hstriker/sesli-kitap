@@ -159,3 +159,6 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - 16 Aralık: "hepsini indirmedi" — Android arka plan işini ~10 dk'da durduruyordu (her çalışmada birkaç parça, "Son:"
   satırı hiç yazılmıyordu). `GeminiBankWorker`: 6 dk'dan sonra yeni istek açmaz, sayımı bitirir, ilerlemeyi yazar ve
   kendini `gemini-biriktir-devam` (APPEND_OR_REPLACE) ile hemen yeniden başlatır; otomatikte sıfırlanma penceresi yine geçerli.
+- Kitap seçimi karışıktı ve ilk 200 kitap görünüyordu: seçim penceresine arama (başlık + yazar, `TurkishText.searchKey`),
+  bütün kitaplar (DRM hariç), yazar satırı. Kitap sayfasında "🎧 Sesini önceden hazırla" (`BookDetailScreen.PrepareButton`,
+  `OfflineSection.setPrepared/chapterTitles/StartChapterDialog` ortak).

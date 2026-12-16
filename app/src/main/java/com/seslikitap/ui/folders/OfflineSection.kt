@@ -57,7 +57,7 @@ fun OfflineSection() {
 
     LaunchedEffect(Unit) {
         books = withContext(Dispatchers.IO) {
-            container.db.books().all().filter { it.status == BookStatus.OK }
+            container.db.books().all().filter { it.status != BookStatus.DRM }
                 .sortedWith(compareByDescending<BookEntity> { it.lastOpenedAt ?: 0L }.thenBy { it.title })
         }
     }
@@ -157,12 +157,32 @@ fun OfflineSection() {
 
     if (picking) {
         var selected by remember { mutableStateOf(offline.toSet()) }
+        var query by remember { mutableStateOf("") }
+        val shown = remember(query, books) {
+            val q = com.seslikitap.core.TurkishText.searchKey(query.trim())
+            if (q.isEmpty()) books
+            else books.filter { com.seslikitap.core.TurkishText.searchKey(it.title + " " + it.author).contains(q) }
+        }
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Tatil listesine ekle") },
+            title = { Text("Sesi hazırlanacak kitaplar") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(books.take(200), key = { it.id }) { b ->
+              Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Kitap ya da yazar ara") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "${shown.size} kitap · İpucu: kitabın sayfasındaki \"Sesini önceden hazırla\" düğmesiyle de ekleyebilirsin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(shown, key = { it.id }) { b ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 selected = if (b.id in selected) selected - b.id else selected + b.id
@@ -170,10 +190,17 @@ fun OfflineSection() {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(checked = b.id in selected, onCheckedChange = null)
-                            Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column {
+                                Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (b.author.isNotBlank()) Text(
+                                    b.author, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
+              }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -191,20 +218,7 @@ fun OfflineSection() {
         val book = books.firstOrNull { it.id == id }
         StartChapterDialog(
             title = book?.title ?: "Kitap",
-            loadChapters = {
-                withContext(Dispatchers.IO) {
-                    val b = book ?: return@withContext emptyList<String>()
-                    val opened = com.seslikitap.data.BookOpener.open(context, b.uri, b.fileName)
-                    try {
-                        val epub = opened.book
-                        epub.spine.indices.map { i ->
-                            epub.toc.firstOrNull { it.spineIndex == i }?.title?.takeIf { it.isNotBlank() } ?: "Bölüm ${i + 1}"
-                        }
-                    } finally {
-                        runCatching { opened.source.close() }
-                    }
-                }
-            },
+            loadChapters = { book?.let { chapterTitles(context, it) } ?: emptyList() },
             current = prefs.offlineStartChapter(id),
             onChoose = { chapter ->
                 prefs.setOfflineStartChapter(id, chapter)
@@ -216,9 +230,32 @@ fun OfflineSection() {
     }
 }
 
+/** Kitabın bölüm adları (başlangıç bölümü seçimi için). */
+internal suspend fun chapterTitles(context: android.content.Context, b: BookEntity): List<String> =
+    withContext(Dispatchers.IO) {
+        val opened = com.seslikitap.data.BookOpener.open(context, b.uri, b.fileName)
+        try {
+            val epub = opened.book
+            epub.spine.indices.map { i ->
+                epub.toc.firstOrNull { it.spineIndex == i }?.title?.takeIf { it.isNotBlank() } ?: "Bölüm ${i + 1}"
+            }
+        } finally {
+            runCatching { opened.source.close() }
+        }
+    }
+
+/** Kitabı otomatik hazırlama listesine ekler / çıkarır (Drive dosyası telefonda tutulur / bırakılır). */
+internal fun setPrepared(prefs: com.seslikitap.Prefs, b: BookEntity, on: Boolean) {
+    prefs.offlineBooks = if (on) (prefs.offlineBooks - b.id) + b.id else prefs.offlineBooks - b.id
+    if (DriveUri.isDrive(b.uri)) {
+        val id = DriveUri.id(b.uri)
+        prefs.pinnedDriveIds = if (on) prefs.pinnedDriveIds + id else prefs.pinnedDriveIds - id
+    }
+}
+
 /** "Hangi bölümden itibaren hazırlansın?" — dinlenmiş bölümlere Gemini hakkı harcanmasın. */
 @Composable
-private fun StartChapterDialog(
+internal fun StartChapterDialog(
     title: String,
     loadChapters: suspend () -> List<String>,
     current: Int,
