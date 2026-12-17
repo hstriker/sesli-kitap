@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.seslikitap.core.EpubParserTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-13T01:53:01" hostname="runnervm5g69j" time="0.095">
+  <properties/>
+  <testcase name="coverFromFirstPageImage" classname="com.seslikitap.core.EpubParserTest" time="0.064"/>
+  <testcase name="epub3WithNavAndCoverImage" classname="com.seslikitap.core.EpubParserTest" time="0.006"/>
+  <testcase name="missingContainerAndManifestFallbacks" classname="com.seslikitap.core.EpubParserTest" time="0.007"/>
+  <testcase name="notAZipFails" classname="com.seslikitap.core.EpubParserTest" time="0.001"/>
+  <testcase name="epub2WithNcxMetaCoverAndWindows1254" classname="com.seslikitap.core.EpubParserTest" time="0.009"/>
+  <testcase name="drmIsDetectedButFontObfuscationIsNot" classname="com.seslikitap.core.EpubParserTest" time="0.004"/>
+  <testcase name="mojibakeTitleIsRepaired" classname="com.seslikitap.core.EpubParserTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

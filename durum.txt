@@ -1,0 +1,6 @@
+sonuc=success
+commit=bc8656765adf5fcd14d1ff0b9a38781432bd77ff
+dal=main
+calisma=106
+adres=https://github.com/hstriker/sesli-kitap/actions/runs/50175718215
+zaman=2026-12-17T22:45:29Z
