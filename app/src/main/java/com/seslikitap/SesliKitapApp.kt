@@ -262,13 +262,8 @@ class Prefs(context: Context) {
      * Kitabın Gemini parça boyu: ilk kullanımda o anki boy kitaba sabitlenir. Genel boy sonradan değişse de
      * önceden hazırlanmış sesin parça sınırları aynı kalır (yoksa hazırlanan ses kullanılamazdı).
      */
-    fun geminiGroupMaxFor(bookId: Long?): Int {
-        if (bookId == null) return geminiGroupMax
-        val k = "gemini_group_max_$bookId"
-        if (!sp.contains(k)) sp.edit().putInt(k, geminiGroupMax).apply()
-        // Ses kesildiyse (model bu boyu kaldıramadı) kitabın boyu da o tavanın altına iner
-        return minOf(sp.getInt(k, geminiGroupMax), geminiCutCeiling)
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun geminiGroupMaxFor(bookId: Long?): Int = com.seslikitap.player.GeminiAudio.BOOK_GROUP
 
     /** Gemini sesi kesildiğinde inen parça boyu tavanı (kitaplara sabitlenen boy da bunu aşamaz). */
     var geminiCutCeiling: Int

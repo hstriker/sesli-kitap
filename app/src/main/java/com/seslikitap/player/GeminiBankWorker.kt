@@ -67,6 +67,7 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
         // hemen yeniden başlatır (kaldığı parçadan devam eder). Eskiden durdurulunca hazırlık yarım kalıyordu.
         val deadline = System.currentTimeMillis() + 6 * 60_000L
         var timeUp = false
+        var failures = 0
         val progress = ArrayList<String>()
         val voice = prefs.geminiVoice
         val narrator = prefs.geminiNarrator
@@ -125,7 +126,13 @@ class GeminiBankWorker(context: Context, params: WorkerParameters) : CoroutineWo
                                 } catch (e: GeminiAudio.BlockedException) {
                                     noQuota = true
                                 } catch (e: GeminiAudio.TruncatedException) {
-                                    // parça boyu küçüldü; bu parçayı geç, sonrakiler yeni boyla
+                                    failures++
+                                    if (failures >= 4) noQuota = true
+                                } catch (e: java.io.IOException) {
+                                    // Tek parçanın hatası (ör. "ses üretmedi") bütün hazırlığı durdurmasın
+                                    Kayit.log("Biriktirme: parça atlandı (${e.message})")
+                                    failures++
+                                    if (failures >= 4) noQuota = true
                                 }
                             }
                         }

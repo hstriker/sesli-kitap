@@ -162,3 +162,9 @@ Amaç: uygulama "yoğun hayattan kaçış ve rahatlama alanı" olacak; yalnızca
 - Kitap seçimi karışıktı ve ilk 200 kitap görünüyordu: seçim penceresine arama (başlık + yazar, `TurkishText.searchKey`),
   bütün kitaplar (DRM hariç), yazar satırı. Kitap sayfasında "🎧 Sesini önceden hazırla" (`BookDetailScreen.PrepareButton`,
   `OfflineSection.setPrepared/chapterTitles/StartChapterDialog` ortak).
+- 17 Aralık (Emre'nin 16 Aralık kaydı): hazırlık %1 → %0. Sebep: her istekten sonra parça boyu değişiyordu (jeton
+  uyarlaması + kesik seste `geminiCutCeiling` 9000 → 6650 → 5130 → 3131 → 3000) → bütün parça sınırları kayıyor, hazır ses
+  eşleşmiyordu. Ayrıca 2.5-flash bazen bozuk ses veriyor (3019 karakter → 1 sn; 6840 → 54 sn) ve bu boyu daha da
+  küçültüyordu. Düzeltme: kitap parçaları sabit `GeminiAudio.BOOK_GROUP = 7000` (Prefs.geminiGroupMaxFor), bozuk/kesik
+  seste boy değişmez, parça sonra yeniden istenir. Biriktirmede tek parçanın hatası ("ses üretmedi") işi durdurmaz
+  (4 hatada durur). Not: 3.8-flash-lite her açılışta iki sesli isteği bir kez 400 ile reddediyor (zararsız).

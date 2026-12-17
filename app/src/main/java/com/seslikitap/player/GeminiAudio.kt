@@ -29,6 +29,13 @@ object GeminiAudio {
     /** Parça boyu sınırları (karakter); asıl boy [Prefs.geminiGroupMax], modelin ses tavanına göre ayarlanır. */
     const val MIN_GROUP = 3000
     const val MAX_GROUP = 12_000
+
+    /**
+     * Kitap parçalarının sabit boyu (karakter). Eskiden her istekten sonra değişiyordu: her değişimde bütün
+     * parça sınırları kayıyor, önceden hazırlanan ses kullanılamaz oluyordu (hazırlık %1 → %0). 7000 karakter
+     * bütün modellerin ses tavanının (16 384 jeton; en "pahalı" model ~1,85 jeton/karakter) altında kalır.
+     */
+    const val BOOK_GROUP = 7000
     /** Ses jetonu tavanı 16.384; %88'i hedeflenir (okuma hızı parçadan parçaya değişir). */
     private const val TOKEN_BUDGET = 14_400.0
     /** Sıkıştırılmış (AAC) sesle ~70 saat. */
@@ -151,9 +158,9 @@ object GeminiAudio {
     private fun adaptGroupSize(prefs: Prefs, chars: Int, r: GeminiTts.Result, cps: Double): Boolean {
         val cur = prefs.geminiGroupMax
         if (r.finish == "MAX_TOKENS" || cps > 25.0) {
-            prefs.geminiGroupMax = (chars * 0.75).toInt().coerceIn(MIN_GROUP, MAX_GROUP)
-            prefs.geminiCutCeiling = prefs.geminiGroupMax
-            Kayit.log("Gemini sesi kesik; parça boyu ${prefs.geminiGroupMax}")
+            // Bozuk/eksik ses (model metni atladı ya da sessizlik üretti): bu parça kullanılmaz, sonra yeniden
+            // istenir. Parça boyu DEĞİŞMEZ (önceden hazırlanan sesler geçerli kalsın).
+            Kayit.log("Gemini sesi eksik/bozuk (${r.model}); bu parça sonra yeniden denenecek")
             return false
         }
         if (r.tokens > 0 && chars > 1000) {
